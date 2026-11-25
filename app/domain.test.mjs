@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {transition,visible,today} from './domain.mjs';
-const users=['Admin','CRM Manager','CRM Executive','Sales Manager','Sales Executive','Viewer/Management'].map((role,i)=>({id:String(i),role,name:role,email:`u${i}@example.com`,active:true}));
+const users=['Admin','CRM Manager','CRM Executive','Sales Manager','Sales Executive','Viewer/Management'].map((role,i)=>({id:String(i),staffId:`staff${i}`,role,name:role,email:`u${i}@example.com`,active:true}));
 const crm=users[2],sm=users[3],sales=users[4],admin=users[0];
 const start=()=>({users,leads:[],audit:[],discountLimit:10});
 const create=()=>transition(start(),crm,'create',{customer:'Acme',phone:'1234567890',service:'Fumigation',address:'Warehouse',notes:'Container treatment',followUp:today()});

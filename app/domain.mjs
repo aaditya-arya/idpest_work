@@ -9,12 +9,13 @@ export function transition(state,user,action,p){
  const validUser=(id,rs)=>s.users.some(u=>u.id===id&&u.active&&rs.includes(u.role));
  let l=s.leads.find(x=>x.id===p.id),target=p.id||'';
  if(action==='user'){
-  check(is('Admin'),'Only Admin can manage users.');check(roles.includes(p.role)&&/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(p.email||'')&&p.name?.trim(),'Name, valid email and role are required.');
-  let u=s.users.find(x=>x.id===p.id);check(!s.users.some(x=>x.email===p.email.toLowerCase()&&x.id!==p.id),'Email already exists.');
+  check(is('Admin'),'Only Admin can manage users.');check(roles.includes(p.role)&&p.name?.trim(),'Name and role are required.');
+  const loginId=String(p.staffId||'').trim().toLowerCase();
+  check(/^[a-z0-9][a-z0-9._-]{2,39}$/.test(loginId),'Staff ID must be 3 to 40 letters, numbers, dots, underscores or hyphens.');
+  let u=s.users.find(x=>x.id===p.id);check(!s.users.some(x=>x.staffId===loginId&&x.id!==p.id),'Staff ID already exists.');
   if(u?.role==='Admin'&&(p.role!=='Admin'||p.active===false))check(s.users.some(x=>x.id!==u.id&&x.role==='Admin'&&x.active),'Keep at least one active Admin.');
-  if(!u){u={id:crypto.randomUUID(),authId:null};s.users.push(u)}
-  if(u.email&&u.email!==p.email.toLowerCase())u.authId=null;
-  Object.assign(u,{name:p.name.trim(),email:p.email.toLowerCase(),role:p.role,active:p.active!==false});target=u.id;
+  if(!u){u={id:crypto.randomUUID()};s.users.push(u)}
+  Object.assign(u,{name:p.name.trim(),email:String(p.email||'').trim().toLowerCase(),staffId:loginId,role:p.role,active:p.active!==false});target=u.id;
  }else if(action==='create'){
   check(is('Admin','CRM Manager','CRM Executive'),'Your role cannot create leads.');check(p.customer?.trim(),'Customer name is required.');
   l={id:crypto.randomUUID(),owner:user.id,salesOwner:'',stage:'New',createdAt:now,deleted:false,visit:'',visitNotes:'',quote:null};

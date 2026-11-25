@@ -1,34 +1,24 @@
 # ID Pest CRM
 
-First CRM release: leads, follow-ups, qualification and sales handoff, visits, quotations, discount approvals, customer approval records, role dashboards, user administration, soft deletion and audit history.
+Staff sign in with an ID and password. ChatGPT accounts are not required. Admin creates IDs, assigns one of the six roles, disables accounts and resets passwords under Team & access. Staff must change temporary passwords at first sign-in. Use Password in the header to change a password and Sign out to revoke the session.
 
-## Start
+The initial account uses ID `admin`. Its generated temporary password is in the ignored local file `outputs/initial-admin-login.txt`. Production stores only salted scrypt password hashes. The secret `INITIAL_ADMIN_PASSWORD_HASH` initializes the first credential only while the credentials table is empty. It cannot reset an initialized account. Keep the local credential file private and do not commit it.
 
-Open the private deployed site and sign in with ChatGPT. The first signed-in owner initializes the workspace as Admin. Under Team & access, add members using their ChatGPT sign-in email and one of the six prescribed roles. Membership and Site audience are separate: the initial Site is owner-private. Team use requires explicitly sharing the Site through supported Sites access controls, after the owner has initialized it. Adding a member does not send email.
+Each API request checks an opaque HttpOnly session cookie and the user's current active status and role. Sessions expire after eight hours; HTTPS cookies are Secure and SameSite Strict. Password changes and Admin user updates revoke existing sessions. Login attempts are limited to ten per staff ID and source IP in fifteen minutes. Passwords must contain 12 to 128 characters. Admin resets forgotten passwords; there is no public registration.
 
-Create a lead, complete customer name, phone, service, site address and requirement notes, and assign an active salesperson during qualification. Qualification locks the lead. The separate Hand off to sales action makes the opportunity visible to its salesperson. Managers can reopen with a reason; the previous record remains in the audit snapshot. CRM reopen clears the current quotation and visit, and is blocked while a quotation is accepted.
+The hosted login page is reachable without ChatGPT. All CRM records and actions require a staff session. No business records or credentials are kept in browser local storage.
 
-Sales can schedule visits, record notes and prepare INR quotations. The initial discount limit is 10%; discounts above this require a Sales Manager. Mark quotation sent records delivery outside the app; no email is sent. Customer approval requires an evidence/reference note and locks the quotation. Printable quotations use the browser print dialog. Accepted quotations show Awaiting operations; operational planning, inventory, technicians, execution, invoicing and certificates are not implemented in this CRM phase.
+CRM features: leads, follow-ups, validated qualification and sales handoff, visit notes, INR quotations, discount approval, customer approval evidence, role dashboards, archive/restore and audit history. Qualification requires customer, phone, service, address, notes and a Sales owner. Discounts above 10% require a Sales Manager. Accepted quotations lock and show Awaiting operations. Operations and technician workflows are later-phase work. Mark quotation sent records external delivery; it does not send email.
 
-## Access rules
+CRM Executives see their own leads. Sales Executives see their own handed-off opportunities. CRM Managers see all leads; Sales Managers see handed-off opportunities. Management is read-only. Admin manages accounts and archives records but cannot create quotations or approve discounts. Managers must give a reason for reversals. Lead reopen clears the current quote and visit; audit snapshots retain prior values.
 
-CRM Executives see their own leads; Sales Executives see only their own handed-off opportunities. CRM Managers see all leads; Sales Managers see all handed-off opportunities. Management is read-only. Admin manages users and archives/restores records but cannot create quotations or approve discounts. Reassignment is limited to the appropriate department manager or Admin. Every mutation is authorized on the server; the browser cannot select a role. Reversals and archive/restore require a reason. There is no hard-delete API.
+Dates use Asia/Kolkata. Conversion is current handed-off leads / non-archived leads. Quote win rate is accepted / current quotations. Pipeline excludes accepted quotes. Versioned workspace updates reject stale writes. The initial D1 workspace document model is intended for a small team.
 
-## Storage and concurrency
+## Development
 
-Cloudflare D1 stores the workspace in a versioned document. Updates compare the expected version and atomically persist records with audit snapshots. Concurrent edits produce a conflict and require refresh. This intentionally simple first-release model is suitable for a small team; a normalized schema and paginated reporting should precede large-scale rollout. There is no browser-local business-record storage. Auth identity is supplied by Sites; local mock sign-in exists only in the development integration.
+Run `npm run install:ci` to install. Configure `.dev.vars` with `INITIAL_ADMIN_PASSWORD_HASH`, generated by `hashPassword` in `app/password.mjs`. Run `npm run build`, apply pending SQL files from `drizzle/` in order, then `npm run dev -- --host 127.0.0.1 --port 5188`. Before a built preview, copy `.dev.vars` to the ignored `dist/server/.dev.vars`; then use `npm start -- --port 5188`. Keep this file out of deployment archives. Apply local SQL using `node --import ./scripts/sites-env.mjs ./node_modules/wrangler/bin/wrangler.js d1 execute DB --local --config dist/server/wrangler.json --persist-to .wrangler/state --file drizzle/<pending-file>.sql`. Sites applies hosted migrations during deployment.
 
-## Assumptions
+Run `npx tsc --noEmit` and `node --test app/domain.test.mjs app/password.test.mjs`. `node scripts/smoke.mjs` checks local HTTP authentication and creates local test records. It changes the local admin password and writes the new value to `outputs/local-test-admin-login.txt`; production keeps the initial temporary password. Tests never target production. No ChatGPT mock sign-in is enabled.
 
-- Currency INR; business dates Asia/Kolkata.
-- Required qualification fields and 10% discount threshold are initial defaults.
-- Lead conversion = currently handed-off leads / non-archived leads. Quote win rate = accepted quotations / all current quotations. Pipeline excludes accepted quotes. Metrics are current-state summaries, not historical cohort analytics.
-- No demo business data is seeded in production. Local test data lives only in local D1.
+Schema lives in `db/schema.ts`. Run `npm run db:generate` for changes and inspect the migration. Never replay applied migrations or commit passwords, runtime state, `.dev.vars` or `outputs/`.
 
-## Development and validation
-
-`npm run dev` starts the local preview. Visit `/signin-with-chatgpt?return_to=/` for local mock authentication. `npx tsc --noEmit` checks types; `node --test app/domain.test.mjs` checks workflow and permission boundaries. `node scripts/smoke.mjs` performs local HTTP checks and creates a local test lead. `npm run build` builds the server and client.
-
-Schema is in `db/schema.ts`; generated SQL is in `drizzle/`. Apply pending local migrations with the starter README instructions. Sites applies hosted migrations on publication. Never replay applied migrations or commit credentials/runtime data.
-
-Browser visual QA could not be performed during initial delivery because the browser automation host was unavailable. Build, type, domain and HTTP checks were used instead.
