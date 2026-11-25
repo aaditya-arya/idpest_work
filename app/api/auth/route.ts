@@ -8,7 +8,7 @@ export async function POST(request:Request){try{
  if(p.action==='password'){
   const c=await context(request),cred=await db.prepare('SELECT password_hash FROM credentials WHERE user_id=?').bind(c.user.id).first<{password_hash:string}>();
   if(!verifyPassword(p.currentPassword,cred?.password_hash))return json({error:'Current password is incorrect.'},400);
-  const hash=hashPassword(p.password);if(verifyPassword(p.password,cred?.password_hash))return json({error:'Choose a different password.'},400);
+  const hash=hashPassword(p.password,c.staffId==='admin'&&c.user.role==='Admin');if(verifyPassword(p.password,cred?.password_hash))return json({error:'Choose a different password.'},400);
   await db.batch([db.prepare('UPDATE credentials SET password_hash=?,must_change=0 WHERE user_id=?').bind(hash,c.user.id),db.prepare('DELETE FROM sessions WHERE user_id=?').bind(c.user.id)]);
   const raw=await newSession(c.user.id);return json({ok:true},200,sessionCookie(request,raw));
  }
