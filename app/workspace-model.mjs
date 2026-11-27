@@ -38,7 +38,7 @@ export const can=(s,u,cap)=>!!s.permissions[u.role]?.[cap];
 export function visible(s,u,l){if(u.role==='Admin')return true;if(u.role==='CRM Executive')return l.owner===u.id;if(u.role==='CRM Manager')return l.team===u.team;if(u.role==='Sales Executive')return l.stage==='Handed off'&&l.salesOwner===u.id;return l.stage==='Handed off'&&l.team===u.team;}
 export const missing=l=>Object.entries(FIELDS).filter(([k])=>k==='area'?!(Number(l[k])>0):!String(l[k]||'').trim()).map(([,v])=>v);
 export const net=l=>l.quote?l.quote.amount*(1-l.quote.discount/100):0;
-export function reason(s,u,cap,l){
+export function reason(s,u,cap,l,action=''){
  if(!can(s,u,cap))return ({approve:'Only Sales Manager can approve discounts above 10%',users:'Only Admin can manage users and permissions',reopen:'Only CRM Manager or Admin can reopen a handed-off lead',assign:'Only managers or Admin can reassign owners',quote:'Only Sales Executive or Sales Manager can create quotations',archive:'Only Admin can archive or restore records',create:'Only CRM roles or Admin can create leads',edit:'Only CRM roles or Admin can edit open leads',handoff:'Only CRM roles or Admin can hand off leads'}[cap])+' (current demo permissions).';
  if(!l)return '';
  if(!visible(s,u,l))return 'This record is outside your assigned records or team.';
@@ -48,7 +48,8 @@ export function reason(s,u,cap,l){
  if(cap==='handoff'&&l.stage==='Lost')return 'Lost leads cannot be handed off.';
  if(cap==='handoff'&&missing(l).length)return `Missing required fields: ${missing(l).join(', ')}.`;
  if(['quote','approve'].includes(cap)&&l.stage!=='Handed off')return 'Hand off this lead to Sales first.';
- if(cap==='quote'&&['Accepted','Awaiting customer'].includes(l.quote?.status))return 'This quotation is locked after being sent to the customer.';
+ if(cap==='quote'&&action==='accept'&&l.quote?.status!=='Awaiting customer')return 'Send the quotation to the customer before recording approval.';
+ if(cap==='quote'&&!['visit','accept'].includes(action)&&['Accepted','Awaiting customer'].includes(l.quote?.status))return 'This quotation is locked after being sent to the customer.';
  if(cap==='approve'&&l.quote?.status!=='Pending approval')return 'No discount approval is pending for this quotation.';
  if(cap==='reopen'&&l.stage!=='Handed off')return 'Only handed-off leads can be reopened.';
  return '';
@@ -60,7 +61,7 @@ export function apply(state,action,p={}){
  const cap=({create:'create',edit:'edit',qualify:'edit',handoff:'handoff',quote:'quote',approve:'approve',assign:'assign',reopen:'reopen',archive:'archive',permission:'users',user:'users',visit:'quote',send:'quote',accept:'quote',lost:'edit'}[action]);
  if(!cap)return deny('Unknown action.');
  if(!['create','permission','user'].includes(action)&&!l)return deny('Record not found.');
- const blocked=reason(s,u,cap,l);if(blocked&&!(action==='accept'&&can(s,u,'quote')&&visible(s,u,l)&&!l.deleted&&l.stage==='Handed off'&&l.quote?.status==='Awaiting customer'))return deny(blocked);
+ const blocked=reason(s,u,cap,l,action);if(blocked)return deny(blocked);
  if(action==='create'){
   if(!p.customer?.trim())return deny('Customer name is required.');
   const lead={id:crypto.randomUUID(),customer:p.customer.trim(),contact:p.contact||'',phone:p.phone||'',siteType:p.siteType||'',area:p.area||'',service:p.service||'',source:p.source||'',value:Number(p.value)||0,address:p.address||'',notes:p.notes||'',followUp:p.followUp||day(),owner:u.id,salesOwner:'se',team:u.team,stage:'New',deleted:false,quote:null};s.leads.unshift(lead);s.guide={created:true,blocked:false,completed:false,handed:false,switched:false,id:lead.id};log(s,u,'Lead created',lead,`Estimated value ₹${lead.value}`);return {state:s,id:lead.id};

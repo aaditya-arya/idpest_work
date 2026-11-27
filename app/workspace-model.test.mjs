@@ -8,3 +8,24 @@ test('discount approval is role-specific and editable permission matrix takes ef
 test('matrix permissions never bypass scope or lock',()=>{let s=seed();s.active='admin';s=apply(s,'permission',{role:'Sales Executive',cap:'edit',enabled:true}).state;s.active='se';assert.match(reason(s,current(s),'edit',s.leads.find(l=>l.id==='L1004')),/locked/);assert.match(reason(s,current(s),'edit',s.leads.find(l=>l.id==='L1001')),/outside/)});
 test('soft deletion retains record and supports restore; reset restores baseline',()=>{let s=seed();s.active='admin';s=apply(s,'archive',{id:'L1001',reason:'Duplicate enquiry'}).state;assert.equal(s.leads.length,15);assert.ok(s.leads[0].deleted);s=apply(s,'archive',{id:'L1001',reason:'Restore for review'}).state;assert.equal(s.leads[0].deleted,false);assert.equal(seed().audit.length,7)});
 
+test('sent quotation stays locked while Sales can still schedule its site visit',()=>{
+ const s=seed();s.active='se';const l=s.leads.find(x=>x.id==='L1005');
+ assert.equal(l.quote.status,'Awaiting customer');
+ assert.match(reason(s,current(s),'quote',l),/locked/);
+ assert.equal(reason(s,current(s),'quote',l,'visit'),'');
+ const result=apply(s,'visit',{id:l.id,visit:'2026-12-04T10:30',notes:'Review dispatch area'});
+ assert.equal(result.error,undefined);
+ assert.equal(result.state.leads.find(x=>x.id===l.id).visit,'2026-12-04T10:30');
+ assert.equal(result.state.leads.find(x=>x.id===l.id).quote.status,'Awaiting customer');
+});
+
+test('customer approval button follows quotation status, ownership and archive rules',()=>{
+ let s=seed();s.active='se';const l=s.leads.find(x=>x.id==='L1005');
+ assert.equal(reason(s,current(s),'quote',l,'accept'),'');
+ assert.equal(apply(s,'accept',{id:l.id}).state.leads.find(x=>x.id===l.id).quote.status,'Accepted');
+ assert.match(apply(s,'accept',{id:'L1006'}).error,/Send the quotation/);
+ assert.match(apply(s,'accept',{id:'L1013'}).error,/outside/);
+ l.deleted=true;
+ assert.match(apply(s,'accept',{id:l.id}).error,/Restore/);
+});
+

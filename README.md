@@ -33,4 +33,6 @@ npm run build
 
 The current interface lives in `app/components/workspace.jsx`, the role dashboards in `app/components/dashboard.tsx`, the browser state and workflow rules in `app/workspace-model.mjs`, and the shared design in `app/globals.css`.
 
+The workspace fills the browser without an outer frame. Customer names, values, dates and actions use larger text with stronger contrast. `app/components/fluid-motion.jsx` supplies the moving navigation indicator and brief water ripples for pointer and keyboard activation. Buttons act immediately; animation never delays a transition or form submission. Permission switches animate in place, and role/page changes ease into view. System **reduced motion** preferences disable these effects.
+
 The earlier authenticated service and migrations remain available in `app/api/`, `app/auth.ts`, `app/domain.mjs`, `db/` and `drizzle/`. Their endpoints still require staff authentication and are independent of the browser prototype. Existing database records are not imported, reset or changed by the prototype. Local credentials, environment files, generated output and runtime state remain ignored by Git.
