@@ -1,7 +1,7 @@
 'use client';
 
 import {CalendarDays, Clock3, LockKeyhole, MoreHorizontal, Users} from 'lucide-react';
-import {day as today} from '../workspace-model.mjs';
+import {day as today, activityText} from '../workspace-model.mjs';
 
 type Props = {
   data: any;
@@ -38,7 +38,7 @@ export default function Dashboard({data, onOpen, onNavigate}: Props) {
   const priority = (sales ? leads : open).slice().sort((a: any, b: any) => (a.followUp || '9999').localeCompare(b.followUp || '9999')).slice(0, 4);
 
   function Activity() {
-    return <div className="activity-list">{audit.slice(0, 4).map((event: any) => <div key={event.id}><span className="activity-mark"/><div><strong>{event.actor}</strong><p>{event.action}</p></div><time>{shortDate(event.at)}</time></div>)}{!audit.length && <p className="emptytext">Your team’s next action will appear here.</p>}</div>;
+    return <div className="activity-list">{audit.slice(0, 4).map((event: any) => <div key={event.id}><span className="activity-mark"/><div><strong>{event.actor}</strong><p>{activityText(event.action)}</p></div><time>{shortDate(event.at)}</time></div>)}{!audit.length && <p className="emptytext">Your team’s next action will appear here.</p>}</div>;
   }
   function Empty({text}: {text: string}) {
     return <div className="quiet-empty"><Users size={22}/><p>{text}</p><button className="textbutton" onClick={() => onNavigate(admin ? 'Team & access' : 'Leads')}>{admin ? 'Manage your team' : 'View leads'}</button></div>;
