@@ -25,10 +25,10 @@ export function ManagementHome({onSelect, onNavigate}) {
     <div className="master-departments">
       {DEPARTMENTS.map(department => {
         const Icon = departmentIcons[department.id];
-        return <button key={department.id} onClick={() => onSelect({department: department.id})}><span className="master-department-icon"><Icon size={20}/></span><span><strong>{department.name}</strong><small>{department.caption}</small></span><ChevronRight size={18}/></button>;
+        return <button key={department.id} onClick={() => department.id === 'crm' ? onNavigate('CRM') : onSelect({department: department.id})}><span className="master-department-icon"><Icon size={20}/></span><span><strong>{department.name}</strong><small>{department.caption}</small></span><ChevronRight size={18}/></button>;
       })}
     </div>
-    <button className="master-case-link" onClick={() => onNavigate('Enquiries')}><span><strong>Open CRM enquiries</strong><small>Continue with the current intake queue</small></span><ArrowUpRight size={21}/></button>
+    <button className="master-case-link" onClick={() => onNavigate('CRM')}><span><strong>Open CRM overview</strong><small>Current enquiries, follow-ups, pipeline and team workload</small></span><ArrowUpRight size={21}/></button>
   </>;
 }
 
