@@ -29,7 +29,7 @@ export default function CaseJourney({state,user,onOpen,onRun,onSwitch}){
  const crmUser=state.users.find(u=>u.id===enquiry?.owner)||state.users.find(u=>u.id==='ce');
  const salesAccess=handed&&canReadLead&&can(state,user,'quote');
  const crmAccess=canReadLead&&can(state,user,'handoff');
- const changeRole=(person,label)=>!person?<p className="stage-hint">No {label} is assigned. Review Team &amp; access.</p>:person.id===user.id?<p className="stage-hint">Your current permissions do not allow this step. Review Team &amp; access.</p>:<button onClick={()=>onSwitch(person.id)}>Continue as {label}</button>;
+ const changeRole=(person,label)=>!person?<span className="stage-hint">No {label} is assigned. Review Team &amp; access.</span>:person.id===user.id?<span className="stage-hint">Your current permissions do not allow this step. Review Team &amp; access.</span>:<button onClick={()=>onSwitch(person.id)}>Continue as {label}</button>;
  const context=<p className="stage-hint">The next owner receives the same customer and requirement details. Nothing is re-entered.</p>;
  return <div className="journey-layout"><section ref={flow} className="journey-flow" aria-label="Customer workflow, starting at the bottom">
   <div className="journey-direction"><ArrowUp size={18}/><span>Read from the bottom: enquiry intake to service order</span></div>
