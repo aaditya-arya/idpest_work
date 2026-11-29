@@ -1,6 +1,6 @@
 # ID Pest CRM
 
-ID Pest is being shaped as an integrated business management platform. The current browser interface covers enquiry intake, CRM, Sales and the service-order handoff to Operations. It opens directly with the **Viewing as** role selector: Admin, CRM Manager, CRM Executive, Sales Manager and Sales Executive. No sign-in is needed.
+ID Pest is being shaped as an integrated business management platform. The current browser interface covers enquiry intake, CRM, Sales and the service-order handoff to Operations. Each role opens on its main task; dashboards put their metrics and work cards first. It opens directly with the **Viewing as** role selector: Admin, CRM Manager, CRM Executive, Sales Manager and Sales Executive. No sign-in is needed.
 
 ## Run locally
 
@@ -12,33 +12,35 @@ Open the **Local** URL printed in the terminal. Keep the terminal running; press
 
 ## Use the workspace
 
-- **Journey:** opens on one container-fumigation case at Morbi. Read upward from enquiry intake at the bottom, through CRM and Sales, to the Operations service order at the top. The active stage expands; completed and waiting stages stay compact.
 - **Enquiries:** capture calls before deciding whether they are leads. The form asks for person name, phone, email, address, source, and Individual/Company with a company name when applicable. A short conversation note is optional.
-- **Overview:** three role-specific metrics and focused panels for leads, follow-ups, visits, approvals or team access.
-- **Viewing as:** switches role and record visibility immediately. Executives see their own records, managers their team, and Admin all teams.
-- **Customer records:** primary actions stay visible. Expand **More actions** for qualification, reassignment, reopening, visits and archiving. Disabled actions explain their permission or stage restriction on hover or keyboard focus.
-- **Team & access:** Admin can change the permission matrix and staff roles. Changes take effect immediately; ownership and handoff locks still apply.
-- **Activity:** records changes, handoffs, approvals, denied validation and written reversal reasons.
-- **Workspace options** (the top-right `…` menu): open **Workflow rules**, return to the upward **Workflow guide**, or **Reset workspace**.
+- **Role navigation:** CRM Executive opens on **My enquiries**, followed by **My leads** and **My follow-ups**. Sales Executive opens on **My opportunities**, with **My quotations** and **My work** alongside. Managers open on **CRM performance** or **Sales performance**; Admin opens on **Master**, the business overview with a daily activity calendar. Metrics and work cards appear immediately, without a repeated workspace title or case-filter banner.
+- **Master (Admin only):** the main Admin screen shows the four business figures and all seven departments. Metric and department buttons open their records; a compact sticky **Back to overview** bar stays visible while scrolling. There is one Master screen in the top navigation. Its departments are CRM, Sales, Purchase, Store, Operations, HR and Technician. HR opens staff availability and attendance; it does not add a new viewing role. The calendar on the right supports previous/next month, Today, date selection and keyboard arrows. Select a date to see completed jobs, invoices created and low-stock alerts raised that day. Click a daily count to filter its event list; expand an event for details.
+- **Viewing as:** switches role and record visibility immediately. Read the selector upward from CRM Executive and CRM Manager at the bottom, to Sales Executive, Sales Manager and Admin at the top. This ordering is a presentation of roles, not an approval chain. Executives see their own records, managers their team, and Admin all teams.
+- **Customer records:** the next relevant action is shown directly. **Other options** contains only actions appropriate to the role and record, each with a short explanation: schedule a site visit, change owner, reopen for CRM, close as lost, or archive/restore. Quotation actions appear once, beside the current quotation status.
+- **Team & access:** available directly in the top navigation for permitted roles, as well as the settings shortcuts. Admin can change the permission matrix and staff roles. Changes take effect immediately; ownership and handoff locks still apply.
+- **Activity:** records customer changes, handoffs, quotation decisions, permission changes and written reversal reasons. Switching the Viewing as selector does not create an activity entry; earlier role-switch entries remain stored but are hidden from business activity.
+- **Workspace options** (the top-right menu): open **Workflow rules** or **Reset workspace**.
 
-The default view focuses on the Morbi case instead of a long list of unrelated records. **View all records** reveals the other retained leads and a prefilled enquiry representing a submission from the existing website. No website has been built, changed or connected. Phone enquiries are entered by CRM; the website entry illustrates contact details arriving already filled.
+All role screens use their full permitted record scope. There is no Journey screen or focused-case filter. The Morbi container enquiry remains in the CRM Executive inbox as an example to follow through Sales. A second enquiry represents contact details received from the existing website; no website has been built, changed or connected.
 
-An enquiry can be **New**, **Follow-up**, **Converted** or **Closed**. CRM chooses **Create lead**, **Follow up**, **Not a lead**, or **Close enquiry**. Hot/Warm/Cold is an independent interest level: even a cold enquiry can become a genuine lead. Follow-up requires a date; closure requires a reason. Irrelevant calls remain in enquiry history and never inflate the lead or lost-lead counts. Conversion copies the person, company, contact details and source exactly once and keeps a permanent link to the enquiry.
+An enquiry can be **New**, **Follow-up**, **Converted** or **Closed**. CRM chooses **Confirm & send to Sales**, **Follow up**, **Not a lead**, or **Close enquiry**. Confirmation creates a linked lead and transfers it directly to an active Sales Executive in the same team, in one action. It does not wait for CRM Manager approval. The original enquiry and audit history remain linked; the confirmed lead becomes read-only for CRM. An enquiry can be followed up regardless of Hot/Warm/Cold interest, and closure requires a reason.
 
-Estimated lead values and quotation amounts feed their respective pipelines. Handoff validates customer, phone, site type, service and source. Container work also requires a positive container count and site address; it does not require floor area. Other site types require area. Handed-off CRM fields lock; CRM Manager or Admin must provide a reason to reopen. Discounts above 10% enter a Sales Manager approval queue.
+CRM forms ask for basic contact information: name, phone, optional email and address, source, and a company when applicable. Contact name, phone and source are needed before handoff; site measurements and service requirements are collected by Sales. Optional contact details are kept behind an expander on the lead form. Sales can add service, address and container count when preparing the quotation. Discounts above 10% enter the Sales Manager approval queue. CRM Manager or Admin can reopen a handed-off lead only with a written reason.
+
+All workspace forms use larger labels and controls. Clicking the backdrop, Close, Cancel or Escape closes untouched forms immediately. If current form values differ from their opening values, **Keep editing** and **Discard changes** protect unsaved work. Restoring the original values removes the warning. Saving successfully closes the edit view without a discard prompt.
 
 Records and settings are saved only in this browser's localStorage. Reset restores the original records, permissions, users and workflow progress. Saved workspaces are upgraded to include enquiry intake without deleting previous records or permission choices. The main interface does not call the CRM API, connect to the existing website, or use the existing database. The role selector changes the active perspective; it does not authenticate a person. Marking a quotation sent updates its status and activity history; it does not email the customer.
 
+The Admin Master screen uses an independent illustrative business snapshot in `app/master-data.mjs`: 24 jobs, 18 pending enquiries, ₹4.8L receivables and five stock alerts. Its department views and expandable records are frontend-only; those totals do not recalculate from edits to the CRM records. No stock, payment, purchasing or operational backend is connected. The calendar uses a frontend-only history covering today and the preceding 30 days in `app/management-calendar.mjs`; other dates correctly show no recorded activity. Current business totals remain separate from the selected date?s historical event counts. Admin visibility is tied to the Admin role, even if another role receives permission to manage users.
+
 ## Pipeline
 
-1. **Enquiry intake:** CRM records the conversation or reviews contact fields already supplied by the existing website. It may schedule further calls or close unrelated enquiries without creating a lead.
-2. **New lead:** after confirming a genuine requirement, CRM converts the enquiry to a linked lead. Contact information is carried forward.
-3. **Contacted:** the owner follows up and captures site requirements. For the Morbi case, select Container, enter 20 containers and Container fumigation, and confirm the Morbi site address.
-4. **Qualified:** required information is complete and CRM editing locks.
-5. **Handed off:** CRM assigns an active salesperson in the same team. The Sales owner sees the opportunity; CRM fields remain read-only. A complete New or Contacted lead can also be handed off directly because the handoff action runs the same validation.
-6. **Quotation:** Sales records site visits and prepares amount, scope, discount and expiry. Discounts above 10% enter **Pending approval**. A Sales Manager approves before the quote can proceed.
-7. **Awaiting customer:** Sales marks the approved draft sent. Quotation editing locks.
-8. **Accepted / Operations:** recording customer approval creates a confirmed service order with the accepted scope, quantity, location, contact details and value. The order is shown as **Awaiting Operations** at the top of the Journey. Operations planning, technicians, execution, stock, invoicing and certificates are later modules.
+1. **Enquiry intake:** CRM captures a conversation or reviews the basic contact fields supplied by the existing website. Irrelevant calls are closed without creating a lead.
+2. **Follow up or confirm:** schedule another conversation if needed. Once a genuine requirement is confirmed, choose a Sales Executive and **Confirm & send to Sales**. A linked, handed-off lead is created immediately; there is no required manager review.
+3. **Sales opportunity:** switch to Sales Executive and open **My opportunities**. The selected salesperson sees the new record and can prepare its quotation, visit or service details. CRM fields stay locked.
+4. **Quotation:** enter price, scope, discount and expiry. Site and container details are collected here. Discounts above 10% need Sales Manager approval before the draft can be sent.
+5. **Awaiting customer:** mark the approved draft sent. Quotation editing locks.
+6. **Accepted / Operations:** Sales clicks **Customer accepted quote** after the customer agrees. This creates a service order with the accepted scope, quantity, site, contact details and value. The linked order is shown on the lead as **Awaiting Operations**. Detailed operations planning, stock and purchasing remain future modules; their Master views are illustrative.
 
 An open CRM lead can be marked **Lost** with a reason. A handed-off lead can be reopened only by CRM Manager or Admin with a written reason; reopening clears the current quotation and visit, withdraws the linked service order and restores CRM editing. The order snapshot and activity history remain. Admin can archive and restore records; there is no permanent delete action.
 
@@ -46,7 +48,7 @@ An open CRM lead can be marked **Lost** with a reason. A handed-off lead can be 
 
 | Role | Record scope | Main responsibility | Additional authority |
 | --- | --- | --- | --- |
-| CRM Executive | Own enquiries and leads | Capture calls, review enquiries, follow up, create leads, qualify and hand off | Cannot reassign or reopen handed-off leads |
+| CRM Executive | Own enquiries and leads | Capture calls, review enquiries, follow up, confirm and send directly to Sales | Cannot reassign or reopen handed-off leads |
 | CRM Manager | Team enquiries and leads | Monitor intake, funnel, sources and workload; handle CRM work across the team | Reassign owners; reopen handoffs with a reason |
 | Sales Executive | Own handed-off opportunities | Schedule visits, prepare quotations, record sending and customer approval | Cannot approve discounts above 10% |
 | Sales Manager | Team handed-off opportunities | Oversee sales pipeline and handle team quotations | Reassign owners; approve discounts above 10% |
@@ -62,8 +64,8 @@ npx tsc --noEmit
 npm run build
 ```
 
-The main interface lives in `app/components/workspace.jsx`, intake forms in `app/components/enquiries.jsx`, the upward case flow in `app/components/case-journey.jsx`, role dashboards in `app/components/dashboard.tsx`, browser state and workflow rules in `app/workspace-model.mjs`, and shared design in `app/globals.css`.
+The main interface lives in `app/components/workspace.jsx`, intake forms in `app/components/enquiries.jsx`, role dashboards in `app/components/dashboard.tsx`, the Admin overview in `app/components/master-panel.jsx`, calendar in `app/components/business-calendar.jsx`, contextual actions in `app/record-actions.mjs`, form close protection in `app/components/workspace-dialog.jsx`, role navigation in `app/workspace-navigation.mjs`, browser state and workflow rules in `app/workspace-model.mjs`, and shared design in `app/globals.css`.
 
-The workspace fills the browser without an outer frame. Customer names, values, dates and actions use larger text with stronger contrast. `app/components/fluid-motion.jsx` supplies the moving navigation indicator and brief water ripples for pointer and keyboard activation. Buttons act immediately; animation never delays a transition or form submission. Permission switches animate in place, and role/page changes ease into view. System **reduced motion** preferences disable these effects.
+The workspace fills the browser without an outer frame. The existing leaf mark is larger in the left-side brand area, with no full-page watermark. Navigation stays in one aligned row with horizontal scroll controls when space is tight; smaller screens use a deliberate second navigation row. Shared contact and form labels use appropriate phone, email, address, company and date icons from `app/components/field-label.jsx`. Card titles, descriptions, values and record details use larger text as well as the form controls. Customer names, values, dates and actions use larger text with stronger contrast. `app/components/fluid-motion.jsx` supplies the moving navigation indicator and brief water ripples for pointer and keyboard activation. Buttons act immediately; animation never delays a transition or form submission. Permission switches animate in place, and role/page changes ease into view. Department views slide gently, calendar selections fade in, and supported browsers animate native detail expanders. All controls share consistent hover, press and focus feedback. Water ripples clear on scrolling to avoid floating over moved controls. System **reduced motion** preferences disable these effects.
 
 The earlier authenticated service and migrations remain available in `app/api/`, `app/auth.ts`, `app/domain.mjs`, `db/` and `drizzle/`. Their endpoints still require staff authentication and are independent of the current browser interface. Existing database records are not imported, reset or changed by the interface. Local credentials, environment files, generated output and runtime state remain ignored by Git.
