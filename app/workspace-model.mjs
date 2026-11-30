@@ -1,3 +1,4 @@
+import {CUSTOMER_TYPES,customerType} from './customer-type.mjs';
 export const ROLES=['Admin','CRM Manager','CRM Executive','Sales Manager','Sales Executive'];
 export const STAGES=['New','Contacted','Qualified','Handed off','Lost'];
 export const FIELDS={customer:'Customer name',phone:'Phone',source:'Source'};
@@ -31,7 +32,7 @@ const rows=[
 ];
 export function seed(){
  const permissions=Object.fromEntries(ROLES.map(role=>[role,Object.fromEntries(Object.keys(CAPS).map(cap=>[cap,({intake:['Admin','CRM Manager','CRM Executive'],create:['Admin','CRM Manager','CRM Executive'],edit:['Admin','CRM Manager','CRM Executive'],handoff:['Admin','CRM Manager','CRM Executive'],quote:['Sales Manager','Sales Executive'],approve:['Sales Manager'],assign:['Admin','CRM Manager','Sales Manager'],reopen:['Admin','CRM Manager'],users:['Admin'],archive:['Admin']}[cap]).includes(role)]))]));
- const leads=rows.map((r,i)=>({id:`L${1001+i}`,customer:r[0],contact:r[1],phone:`98${(51002000+i*1037)}`,siteType:r[2],area:r[3],service:r[4],source:r[5],value:r[6],stage:r[7],owner:r[8],salesOwner:r[9],followUp:day(r[10]),team:r[8]==='ce3'?'South':'West',address:`${i+12}, ${i>11&&i<14?'Industrial Estate, Kochi':'GIDC Industrial Estate, Ahmedabad'}`,notes:`Site assessment requested by ${r[1]}. Coordinate treatment around operating hours.`,deleted:false,handedAt:r[7]==='Handed off'?`${day(-3)}T10:30:00+05:30`:null,visit:r[7]==='Handed off'?`${day(i%3)}T11:00`:null,lostReason:r[7]==='Lost'?(i===10?'Customer postponed shipment':'Contract awarded to incumbent'):'',quote:null}));
+ const leads=rows.map((r,i)=>({id:`L${1001+i}`,customer:r[0],onBehalf:'Company',company:r[0],contact:r[1],phone:`98${(51002000+i*1037)}`,siteType:r[2],area:r[3],service:r[4],source:r[5],value:r[6],stage:r[7],owner:r[8],salesOwner:r[9],followUp:day(r[10]),team:r[8]==='ce3'?'South':'West',address:`${i+12}, ${i>11&&i<14?'Industrial Estate, Kochi':'GIDC Industrial Estate, Ahmedabad'}`,notes:`Site assessment requested by ${r[1]}. Coordinate treatment around operating hours.`,deleted:false,handedAt:r[7]==='Handed off'?`${day(-3)}T10:30:00+05:30`:null,visit:r[7]==='Handed off'?`${day(i%3)}T11:00`:null,lostReason:r[7]==='Lost'?(i===10?'Customer postponed shipment':'Contract awarded to incumbent'):'',quote:null}));
  leads[1].area=''; // A realistic enquiry awaiting site measurements.
  leads[3].quote={amount:96000,discount:15,status:'Pending approval',expiry:day(5),scope:'Quarterly preventive treatment across hospital service areas.'};
  leads[4].quote={amount:180000,discount:8,status:'Awaiting customer',expiry:day(3),scope:'Pre-shipment fumigation for rice storage and dispatch bays.'};
@@ -75,11 +76,12 @@ export function apply(state,action,p={}){
  const blocked=reason(s,u,cap,l,action);if(blocked)return deny(blocked);
  if(action==='create'){
   if(!p.customer?.trim())return deny('Customer name is required.');
-  const lead={id:crypto.randomUUID(),customer:p.customer.trim(),contact:p.contact||'',phone:p.phone||'',siteType:p.siteType||'',area:p.area||'',service:p.service||'',source:p.source||'',value:Number(p.value)||0,address:p.address||'',notes:p.notes||'',followUp:p.followUp||day(),owner:u.id,salesOwner:'se',team:u.team,stage:'New',deleted:false,quote:null};s.leads.unshift(lead);s.guide={created:true,blocked:false,completed:false,handed:false,switched:false,id:lead.id};log(s,u,'Lead created',lead,`Estimated value ₹${lead.value}`);return {state:s,id:lead.id};
+  if(p.onBehalf!==undefined&&!CUSTOMER_TYPES.includes(p.onBehalf))return deny('Select Individual or Company.');
+  const lead={id:crypto.randomUUID(),customer:p.customer.trim(),onBehalf:p.onBehalf||null,company:p.onBehalf==='Company'?p.customer.trim():'',contact:p.contact||'',phone:p.phone||'',siteType:p.siteType||'',area:p.area||'',service:p.service||'',source:p.source||'',value:Number(p.value)||0,address:p.address||'',notes:p.notes||'',followUp:p.followUp||day(),owner:u.id,salesOwner:'se',team:u.team,stage:'New',deleted:false,quote:null};s.leads.unshift(lead);s.guide={created:true,blocked:false,completed:false,handed:false,switched:false,id:lead.id};log(s,u,'Lead created',lead,`Estimated value ₹${lead.value}`);return {state:s,id:lead.id};
  }
  if(action==='permission'){if(!ROLES.includes(p.role)||!Object.hasOwn(CAPS,p.cap))return deny('Unknown permission.');s.permissions[p.role][p.cap]=!!p.enabled;log(s,u,'Permission changed',null,`${p.role}: ${CAPS[p.cap]} ${p.enabled?'enabled':'disabled'}`);}
  else if(action==='user'){const target=s.users.find(x=>x.id===p.userId);if(!target||!ROLES.includes(p.role))return deny('Choose a valid user and role.');if(target.role==='Admin'&&p.role!=='Admin'&&!s.users.some(x=>x.id!==target.id&&x.role==='Admin'&&x.active))return deny('Keep one active Admin in the workspace.');target.role=p.role;log(s,u,'User role changed',null,`${target.name}: ${p.role}`);}
- else if(action==='edit'){if(p.stage!==undefined&&!['New','Contacted'].includes(p.stage))return deny('Use validated actions for qualification, handoff or loss.');if(!p.customer?.trim())return deny('Customer name is required.');for(const k of ['customer','contact','phone','email','siteType','area','quantity','service','source','value','address','notes','followUp','stage'])if(p[k]!==undefined)l[k]=p[k];l.value=Number(l.value)||0;if(l.id===s.guide.id&&!missing(l).length)s.guide.completed=true;log(s,u,'Lead updated',l,'Contact and site requirements saved.');}
+ else if(action==='edit'){if(p.onBehalf!==undefined&&!CUSTOMER_TYPES.includes(p.onBehalf))return deny('Select Individual or Company.');if(p.stage!==undefined&&!['New','Contacted'].includes(p.stage))return deny('Use validated actions for qualification, handoff or loss.');if(!p.customer?.trim())return deny('Customer name is required.');for(const k of ['customer','contact','phone','email','siteType','area','quantity','service','source','value','address','notes','followUp','stage','onBehalf'])if(p[k]!==undefined)l[k]=p[k];l.value=Number(l.value)||0;if(l.onBehalf==='Company')l.company=l.customer;else if(l.onBehalf==='Individual')l.company='';if(l.id===s.guide.id&&!missing(l).length)s.guide.completed=true;log(s,u,'Lead updated',l,'Contact and site requirements saved.'+(p.onBehalf?' Customer type: '+p.onBehalf+'.':''));}
  else if(action==='qualify'){if(missing(l).length)return deny('Complete required fields before qualification: '+missing(l).join(', '));l.stage='Qualified';log(s,u,'Lead qualified',l);}
  else if(action==='handoff'){const owner=s.users.find(x=>x.id===p.salesOwner&&x.active&&x.role==='Sales Executive'&&x.team===l.team);if(!owner)return deny('Assign an active Sales Executive in this lead’s team.');l.stage='Handed off';l.salesOwner=owner.id;l.handedAt=new Date().toISOString();if(l.id===s.guide.id)s.guide.handed=true;log(s,u,'Handed off to Sales',l,`Ownership transferred to ${owner.name}; CRM editing locked.`);}
  else if(action==='reopen'){if(!p.reason?.trim())return deny('A written reason is required to reopen.');l.stage='Contacted';l.handedAt=null;l.quote=null;l.visit=null;for(const order of s.orders||[])if(order.leadId===l.id&&order.status!=='Withdrawn'){order.status='Withdrawn';order.withdrawalReason=p.reason;}l.orderId=null;log(s,u,'Lead reopened',l,p.reason+' Previous quotation and service order withdrawn; prior events retained in audit.');}
@@ -94,7 +96,7 @@ export function apply(state,action,p={}){
  else if(action==='send'){if(l.quote?.status!=='Draft')return deny('Only a draft with all required approvals can be sent.');l.quote.status='Awaiting customer';log(s,u,'Quotation marked sent',l);}
  else if(action==='accept'){
   l.quote.status='Accepted';l.quote.acceptedAt=new Date().toISOString();log(s,u,'Customer approval recorded',l);
-  s.orders??=[];const order={id:crypto.randomUUID(),number:`SO-${String(s.orders.length+1).padStart(4,'0')}`,leadId:l.id,enquiryId:l.enquiryId||null,caseId:l.caseId||null,customer:l.customer,contact:l.contact,phone:l.phone,email:l.email||'',address:l.address,service:l.service,quantity:Number(l.quantity)||null,unit:l.siteType==='Container'?'containers':'site',value:net(l),scope:l.quote.scope,team:l.team,salesOwner:l.salesOwner,createdAt:new Date().toISOString(),status:'Awaiting Operations'};s.orders.push(order);l.orderId=order.id;log(s,u,'Service order transferred to Operations',l,`${order.number} · ${order.quantity?`${order.quantity} ${order.unit}`:order.service} · ${order.address}`);
+  s.orders??=[];const order={id:crypto.randomUUID(),number:`SO-${String(s.orders.length+1).padStart(4,'0')}`,leadId:l.id,enquiryId:l.enquiryId||null,caseId:l.caseId||null,customer:l.customer,onBehalf:l.onBehalf||null,company:l.company||'',contact:l.contact,phone:l.phone,email:l.email||'',address:l.address,service:l.service,quantity:Number(l.quantity)||null,unit:l.siteType==='Container'?'containers':'site',value:net(l),scope:l.quote.scope,team:l.team,salesOwner:l.salesOwner,createdAt:new Date().toISOString(),status:'Awaiting Operations'};s.orders.push(order);l.orderId=order.id;log(s,u,'Service order transferred to Operations',l,`${order.number} · ${order.quantity?`${order.quantity} ${order.unit}`:order.service} · ${order.address}`);
  }
  return {state:s,id:l?.id};
 }
@@ -113,6 +115,15 @@ export function migrateWorkspace(value){
  state.enquiries??=initialEnquiries();state.orders??=[];
  state.focusCase=null;
  for(const role of ROLES){state.permissions[role]??={};state.permissions[role].intake??=['Admin','CRM Manager','CRM Executive'].includes(role);}
+ // Recover the explicit choice from linked intake records and known original seed records.
+ // Unlinked custom records remain unrecorded rather than guessing from their names.
+ for(const lead of state.leads){
+  if(CUSTOMER_TYPES.includes(lead.onBehalf)){if(lead.onBehalf==='Company'&&!lead.company)lead.company=lead.customer;continue;}
+  const enquiry=state.enquiries.find(record=>record.id===lead.enquiryId||record.leadId===lead.id);
+  const original=rows.find((row,index)=>lead.id===`L${1001+index}`&&lead.customer===row[0]&&lead.contact===row[1]);
+  const type=enquiry?customerType(enquiry):original?'Company':customerType(lead);
+  if(CUSTOMER_TYPES.includes(type)){lead.onBehalf=type;lead.company=type==='Company'?(enquiry?.company||lead.company||lead.customer):'';}
+ }
  state.schema=2;return state;
 }
 export const visibleEnquiry=(s,u,e)=>u.role==='Admin'||u.role==='CRM Manager'&&e.team===u.team||u.role==='CRM Executive'&&e.owner===u.id;
@@ -151,7 +162,7 @@ function applyEnquiry(s,u,action,p){
   e.temperature=temperature;e.lastReviewedAt=new Date().toISOString();
   e.reviews.unshift({at:e.lastReviewedAt,actor:u.name,outcome:p.outcome,temperature,note:p.reason||'',followUp:p.outcome==='Follow up'?p.followUp:null});
   if(['Create lead','Send to Sales'].includes(p.outcome)){
-   const lead={id:crypto.randomUUID(),enquiryId:e.id,caseId:e.caseId,customer:e.onBehalf==='Company'?e.company:e.person,contact:e.person,phone:e.phone,email:e.email,address:e.address,source:e.source,notes:e.message,owner:e.owner,team:e.team,salesOwner:s.users.find(x=>x.active&&x.role==='Sales Executive'&&x.team===e.team)?.id||'',stage:'New',siteType:'',area:'',quantity:'',service:'',value:0,temperature,followUp:day(),deleted:false,createdAt:new Date().toISOString(),quote:null};
+   const lead={id:crypto.randomUUID(),enquiryId:e.id,caseId:e.caseId,customer:e.onBehalf==='Company'?e.company:e.person,onBehalf:e.onBehalf,company:e.onBehalf==='Company'?e.company:'',contact:e.person,phone:e.phone,email:e.email,address:e.address,source:e.source,notes:e.message,owner:e.owner,team:e.team,salesOwner:s.users.find(x=>x.active&&x.role==='Sales Executive'&&x.team===e.team)?.id||'',stage:'New',siteType:'',area:'',quantity:'',service:'',value:0,temperature,followUp:day(),deleted:false,createdAt:new Date().toISOString(),quote:null};
    if(direct){lead.stage='Handed off';lead.salesOwner=salesperson.id;lead.handedAt=new Date().toISOString();}
    s.leads.unshift(lead);e.leadId=lead.id;e.status='Converted';e.followUp=null;log(s,u,'Enquiry converted to lead',label(),`${temperature} interest · ${lead.customer}`);log(s,u,'Lead created from enquiry',lead,`Original contact and source retained from ${e.id}.`);if(direct)log(s,u,'Handed off to Sales',lead,`Confirmed by ${u.name}; assigned directly to ${salesperson.name}. CRM editing locked.`);return {state:s,id:lead.id,enquiryId:e.id};
   }

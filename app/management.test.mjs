@@ -2,10 +2,11 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {monthDays, shiftDate, shiftMonth, buildCalendarEvents, eventsOnDate, dailyTotals} from './management-calendar.mjs';
 import {recordActions} from './record-actions.mjs';
-import {seed, apply, current, isBusinessActivity, visible, visibleEnquiry, day} from './workspace-model.mjs';
+import {seed, apply, current, isBusinessActivity, visible, visibleEnquiry, day, migrateWorkspace} from './workspace-model.mjs';
 import {navigationFor} from './workspace-navigation.mjs';
 import {crmOverview} from './crm-overview.mjs';
 import {roleWork} from './role-work.mjs';
+import {customerType,customerTypeCounts,filterCustomerType} from './customer-type.mjs';
 
 test('calendar aligns Monday-first months, including leap days and year boundaries', () => {
   const february = monthDays('2024-02-15');
@@ -176,4 +177,65 @@ test('Sales summaries flag expiry across year boundaries and count open quoted v
   assert.equal(work.metrics.find(metric=>metric.id==='pipeline').value,27000);
   assert.deepEqual(work.pending.map(record=>record.id),['soon']);
   assert.equal(work.metrics.find(metric=>metric.id==='unquoted').value,1);
+});
+
+test('Individual and Company choices survive confirmation, quotation and the Operations order', () => {
+  for(const type of ['Individual','Company']){
+    let state=seed();
+    let result=apply(state,'enquiryCreate',{person:'Dev Patel',phone:'9825112090',source:'Phone call',onBehalf:type,company:type==='Company'?'Morbi Ceramic Exports':''});
+    assert.equal(result.error,undefined);state=result.state;const enquiryId=result.id;
+    result=apply(state,'enquiryReview',{id:enquiryId,outcome:'Send to Sales',salesOwner:'se'});
+    assert.equal(result.error,undefined);state=result.state;const leadId=result.id;
+    const lead=state.leads.find(record=>record.id===leadId);
+    assert.equal(lead.onBehalf,type);assert.equal(lead.company,type==='Company'?'Morbi Ceramic Exports':'');
+    for(const role of ['CRM Executive','CRM Manager','Admin','Sales Executive','Sales Manager']){
+      const user=state.users.find(user=>user.role===role),records=state.leads.filter(record=>visible(state,user,record));
+      assert.ok(filterCustomerType(records,type).some(record=>record.id===leadId),role);
+    }
+    const otherExecutive=state.users.find(user=>user.id==='se2');
+    assert.ok(!state.leads.filter(record=>visible(state,otherExecutive,record)).some(record=>record.id===leadId));
+    state.active='se';state=apply(state,'quote',{id:leadId,amount:15000,discount:0,scope:'Scheduled fumigation',expiry:day(5)}).state;
+    state=apply(state,'send',{id:leadId}).state;state=apply(state,'accept',{id:leadId}).state;
+    assert.equal(state.orders[0].onBehalf,type);assert.equal(state.orders[0].company,lead.company);
+  }
+});
+
+test('customer type totals reconcile, keep archived leads out, and never guess from account names', () => {
+  const records=[{id:'i',onBehalf:'Individual',company:'Old company value'},{id:'c',onBehalf:'Company'},{id:'u',customer:'A company-sounding name'},{id:'archive',onBehalf:'Company',deleted:true}];
+  assert.deepEqual(customerTypeCounts(records),{total:3,Individual:1,Company:1,'Not recorded':1});
+  assert.deepEqual(customerTypeCounts(records,{includeArchived:true}),{total:4,Individual:1,Company:2,'Not recorded':1});
+  assert.equal(customerType(records[0]),'Individual');
+  assert.equal(customerType(records[2]),'Not recorded');
+  assert.deepEqual(filterCustomerType(records.filter(record=>!record.deleted),'Company').map(record=>record.id),['c']);
+  assert.equal(filterCustomerType(records,'All').length,4);
+  assert.deepEqual(customerTypeCounts([]),{total:0,Individual:0,Company:0,'Not recorded':0});
+});
+
+test('saved workspaces recover types from linked intake and known seed records without guessing custom records', () => {
+  const state=seed();
+  for(const lead of state.leads){delete lead.onBehalf;delete lead.company;}
+  state.leads.push({id:'custom',customer:'Unknown old account',contact:'Neel Patel',owner:'ce',team:'West',stage:'New'});
+  state.leads.push({id:'linked',enquiryId:'old-intake',customer:'Jai Shah',owner:'ce',team:'West',stage:'Handed off'});
+  state.enquiries.push({id:'old-intake',onBehalf:'Individual',person:'Jai Shah',leadId:'linked'});
+  const original=structuredClone(state),restored=migrateWorkspace(state);
+  assert.equal(customerType(restored.leads[0]),'Company');
+  assert.equal(customerType(restored.leads.find(record=>record.id==='linked')),'Individual');
+  assert.equal(customerType(restored.leads.find(record=>record.id==='custom')),'Not recorded');
+  assert.deepEqual(state,original);assert.deepEqual(restored.audit,state.audit);
+});
+
+test('CRM edits can correct customer type while preserving handoff locks and an audit record', () => {
+  const original=seed(),lead=original.leads[0];
+  let result=apply(original,'edit',{id:lead.id,customer:'Mahesh Patel',onBehalf:'Individual'});
+  assert.equal(result.error,undefined);
+  let edited=result.state.leads.find(record=>record.id===lead.id);
+  assert.equal(edited.onBehalf,'Individual');assert.equal(edited.company,'');
+  assert.match(result.state.audit[0].detail,/Customer type: Individual/);
+  result=apply(result.state,'edit',{id:lead.id,customer:'Patel Warehouse',onBehalf:'Company'});
+  edited=result.state.leads.find(record=>record.id===lead.id);
+  assert.equal(edited.company,'Patel Warehouse');
+  assert.match(apply(result.state,'edit',{id:lead.id,customer:'Test',onBehalf:'Other'}).error,/Individual or Company/);
+  const handed=result.state.leads.find(record=>record.stage==='Handed off');
+  assert.match(apply(result.state,'edit',{id:handed.id,customer:'Changed',onBehalf:'Individual'}).error,/locked/);
+  assert.equal(original.leads[0].onBehalf,'Company');
 });

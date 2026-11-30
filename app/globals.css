@@ -686,3 +686,16 @@ th{font-size:.9375rem;line-height:1.5}
 @media(max-width:1250px){.work-metric{padding:20px 17px;min-height:174px}.work-metric>span{font-size:1rem}.work-metric>strong{font-size:2.125rem}}
 @media(max-width:980px){.work-metrics{grid-template-columns:repeat(2,minmax(0,1fr))}.work-metric{min-height:156px;padding:21px}.work-metric>strong{font-size:2.25rem}.work-records>button{flex-wrap:wrap;gap:10px}}
 @media(prefers-reduced-motion:reduce){.rail-glow,.role-rail,.nav-water-pill,.nav-liquid-icon,.work-drilldown{animation:none!important;transition:none!important}.role-rail button:hover,.work-metric:hover,.workspace-shell .workspace-topbar .fluid-nav>button:hover{transform:none}}
+
+/* Counts filter the existing list directly, alongside search and stage controls. */
+.customer-type-filter{display:flex;align-items:center;flex-wrap:wrap;gap:7px}
+.customer-type-filter>button{min-height:44px;padding:9px 12px;border:1px solid #49634f1c;border-radius:15px;background:#ffffff55;gap:9px;font-size:1rem;line-height:1.4;white-space:nowrap}
+.customer-type-filter>button>strong{font-size:1.0625rem;font-weight:600}
+.customer-type-filter>button:hover{background:#e7eedf;border-color:#68837555}
+.customer-type-filter>button[aria-pressed="true"]{background:#203a30;color:#fff;border-color:#203a30}
+.customer-type-badge{display:inline-flex;align-items:center;justify-content:center;gap:6px;font-size:.875rem;line-height:1.5;padding:6px 10px;border-radius:20px;white-space:nowrap;vertical-align:middle;flex-shrink:0}
+.customer-type-badge>svg{flex-shrink:0}
+.type-company{background:#e1e9f2;color:#3e6277}.type-individual{background:#e1eadb;color:#4a6d41}.type-unrecorded{background:#ebe8dd;color:#73674a}
+.enquiry-tags{display:flex;justify-content:flex-end;align-items:center;gap:8px;flex-wrap:wrap}
+.detail-customer-type{display:flex;align-items:center;gap:14px;margin:5px 0 26px}
+@media(max-width:980px){.customer-type-filter{gap:6px}.customer-type-filter>button{font-size:.9375rem;padding:9px 11px}.customer-type-badge{font-size:.875rem}.enquiry-tags{justify-content:flex-end}}
