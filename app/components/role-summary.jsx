@@ -1,17 +1,24 @@
 'use client';
-import {useState} from 'react';
+import {useRef,useState} from 'react';
 import {Clock3,Phone,CalendarDays,Users,Send,FileText,IndianRupee,ShieldCheck,X} from 'lucide-react';
+import WorkspaceRecordTable from './workspace-record-table';
 import {roleWork} from '../role-work.mjs';
+import GlanceCard,{workspacePreview,previewColumn} from './glance-card';
 
 const money = value => new Intl.NumberFormat('en-IN',{style:'currency',currency:'INR',maximumFractionDigits:0}).format(value);
 const icons = {overdue:Clock3,enquiries:Phone,today:CalendarDays,leads:Users,handed:Send,unquoted:FileText,visits:CalendarDays,awaiting:Clock3,expiring:Clock3,approvals:ShieldCheck,pipeline:IndianRupee};
 
 export default function RoleSummary({data,onOpen}) {
   const [selected,setSelected] = useState(null), [expanded,setExpanded] = useState(false);
+  const drilldown=useRef(null);
   const {metrics} = roleWork(data);
   const detail = metrics.find(metric => metric.id === selected);
+  function selectMetric(id) {
+    setSelected(id);setExpanded(false);
+    requestAnimationFrame(()=>drilldown.current?.scrollIntoView({block:'start',behavior:window.matchMedia('(prefers-reduced-motion: reduce)').matches?'instant':'smooth'}));
+  }
   return <div className="role-summary">
-    <div className="work-metrics" aria-label={`${data.user.role} at a glance`}>{metrics.map(metric => {const Icon=icons[metric.id] || FileText;return <button key={metric.id} className={`work-metric work-tone-${metric.tone || 'plain'}`} aria-pressed={selected === metric.id} onClick={() => {setSelected(selected === metric.id ? null : metric.id);setExpanded(false)}}><span><Icon size={21} aria-hidden="true"/>{metric.label}</span><strong>{metric.currency ? money(metric.value) : metric.value}</strong><small>{metric.hint}</small></button>})}</div>
-    {detail && <section className="panel work-drilldown" aria-label={detail.label}><div className="panelhead"><div><h2>{detail.label}</h2><p>{detail.records.length} records · select one to continue</p></div><button className="icon" onClick={() => setSelected(null)} aria-label="Close work summary"><X size={20}/></button></div><div className="work-records">{(expanded ? detail.records : detail.records.slice(0,5)).map(record => <button key={record.kind+record.id} onClick={() => onOpen(record.kind === 'enquiry' ? 'enquiryReview' : 'detail',record)}><span><strong>{record.customer || record.company || record.person}</strong><small>{record.kind === 'enquiry' ? 'Enquiry' : record.stage} · {record.phone}</small></span><span>{record.quote?.status || (record.followUp || 'No follow-up set')}</span></button>)}{!detail.records.length && <p className="emptytext">Nothing waiting in this view.</p>}</div>{detail.records.length > 5 && <button className="work-show-all" onClick={() => setExpanded(!expanded)}>{expanded ? 'Show fewer' : `Show all ${detail.records.length} records`}</button>}</section>}
+    <div className="work-metrics" aria-label={`${data.user.role} at a glance`}>{metrics.map(metric => <GlanceCard key={metric.id} className={`work-metric work-tone-${metric.tone || 'plain'}`} title={metric.label} value={metric.currency?money(metric.value):metric.value} hint={metric.hint} columnLabel={previewColumn(metric.id)} Icon={icons[metric.id]||FileText} rows={metric.records.map(record=>workspacePreview(record,metric.id))} selected={selected===metric.id} onOpen={()=>selectMetric(metric.id)} onOpenRow={record=>onOpen(record.kind==='enquiry'?'enquiryReview':'detail',record)}/>)}</div>
+    {detail && <section ref={drilldown} className="panel work-drilldown" aria-label={detail.label}><div className="panelhead"><div><h2>{detail.label}</h2><p>{detail.records.length} records · select one to continue</p></div><button className="icon" onClick={() => setSelected(null)} aria-label="Close work summary"><X size={20}/></button></div><WorkspaceRecordTable records={expanded?detail.records:detail.records.slice(0,5)} users={data.users} role={data.user.role} context={detail.id} label={detail.label} onOpen={onOpen} empty="Nothing waiting in this view."/>{detail.records.length > 5 && <button className="work-show-all" onClick={() => setExpanded(!expanded)}>{expanded ? 'Show fewer' : `Show all ${detail.records.length} records`}</button>}</section>}
   </div>;
 }

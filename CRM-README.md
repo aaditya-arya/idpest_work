@@ -1,4 +1,6 @@
-# ID Pest CRM
+# Earlier database-backed CRM service
+
+This document describes the earlier staff-authenticated API and database implementation. The current browser workspace uses the no-login role selector and localStorage described in [README.md](README.md).
 
 Staff sign in with an ID and password. ChatGPT accounts are not required. Admin creates IDs, assigns one of the six roles, disables accounts and resets passwords under Team & access. Staff must change temporary passwords at first sign-in. Use Password in the header to change a password and Sign out to revoke the session.
 

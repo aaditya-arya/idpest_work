@@ -2,6 +2,7 @@
 import React,{useState,useEffect,useContext,createContext,useId} from 'react';
 import Dashboard from './dashboard';
 import {Enquiries,EnquiryDialog,LeadFields,QuotationFields} from './enquiries';
+import WorkspaceRecordTable from './workspace-record-table';
 import WorkspaceDialog from './workspace-dialog';
 import {navigationFor,startPage} from '../workspace-navigation.mjs';
 import AdminMaster from './master-panel';
@@ -12,8 +13,8 @@ import {CustomerTypeBadge,CustomerTypeFilter} from './customer-type-controls';
 import {customerType,filterCustomerType,UNRECORDED_TYPE} from '../customer-type.mjs';
 import FieldLabel from './field-label';
 import {recordActions} from '../record-actions.mjs';
-import {FluidNav,useFluidFeedback} from './fluid-motion';
-import {LayoutDashboard,LayoutGrid,Users,FileText,History,Settings,Plus,X,LockKeyhole,ShieldCheck,RotateCcw,Info,Check,MoreHorizontal,Search,Phone,PackageCheck,Pencil,ArrowUpRight,Archive,UserRound,CalendarDays,BadgeCheck,CircleX} from 'lucide-react';
+import {useFluidFeedback} from './fluid-motion';
+import {LayoutDashboard,LayoutGrid,Users,FileText,History,Settings,Plus,X,LockKeyhole,ShieldCheck,RotateCcw,Info,Check,Search,Phone,PackageCheck,Pencil,ArrowUpRight,Archive,UserRound,CalendarDays,BadgeCheck,CircleX} from 'lucide-react';
 import {ROLES,STAGES,CAPS,seed,current,can,visible,missing,net,reason,apply,day,activityText,isBusinessActivity,migrateWorkspace,visibleEnquiry} from '../workspace-model.mjs';
 const KEY='idpest-workspace-v1';
 // Read the earlier storage key once so existing browser records are preserved.
@@ -34,6 +35,7 @@ export default function Workspace(){
  useFluidFeedback();
  const [hydrated,setHydrated]=useState(false);
  const [masterVersion,setMasterVersion]=useState(0);
+ const [sidebarExpanded,setSidebarExpanded]=useState(true);
  const [state,setState]=useState(seed),[page,setPage]=useState('Enquiries'),[modal,setModal]=useState(null),[error,setError]=useState(''),[notice,setNotice]=useState(''),[query,setQuery]=useState(''),[filter,setFilter]=useState('All'),[customerFilter,setCustomerFilter]=useState('All'),[showRules,setShowRules]=useState(false);
  const u=current(state),allLeads=state.leads.filter(l=>visible(state,u,l)),allEnquiries=state.enquiries.filter(e=>visibleEnquiry(state,u,e)),leads=allLeads,enquiries=allEnquiries,active=leads.filter(l=>!l.deleted),quotes=active.filter(l=>l.quote),overdue=active.filter(l=>['New','Contacted'].includes(l.stage)&&l.followUp<day()),due=active.filter(l=>['New','Contacted'].includes(l.stage)&&l.followUp===day()),pending=quotes.filter(l=>l.quote.status==='Pending approval');
  const names=id=>state.users.find(x=>x.id===id)?.name||'Unassigned';
@@ -45,6 +47,17 @@ export default function Workspace(){
  useEffect(()=>{if(!notice)return;const timer=setTimeout(()=>setNotice(''),4000);return()=>clearTimeout(timer)},[notice]);
  useEffect(()=>{window.scrollTo({top:0,left:0,behavior:'instant'})},[page,state.active]);
  useEffect(()=>{if(!destinations.some(([n])=>n===page))setPage(startPage(state,u))},[state.active,state.permissions,page]);
+ useEffect(()=>{
+  setSidebarExpanded(window.matchMedia('(min-width:1101px)').matches);
+  const keyboard=event=>{
+   if(event.defaultPrevented||event.target.closest?.('input,textarea,select,[contenteditable="true"],[role="dialog"]'))return;
+   if((event.ctrlKey||event.metaKey)&&!event.shiftKey&&!event.altKey&&event.key.toLowerCase()==='b'){
+    event.preventDefault();if(!event.repeat)setSidebarExpanded(value=>!value);
+   }else if(event.key==='Escape'&&window.matchMedia('(max-width:1100px)').matches)setSidebarExpanded(false);
+  };
+  window.addEventListener('keydown',keyboard);
+  return()=>window.removeEventListener('keydown',keyboard);
+ },[]);
 
  const open=(type,id)=>{setError('');setModal({type,id})};
  function run(action,p={}){
@@ -67,22 +80,22 @@ export default function Workspace(){
  function navigate(name){setCustomerFilter('All');if(name==='Overview'&&u.role==='Admin')openMaster();else setPage(name);setFilter('All');setQuery('')}
  function findCustomer(){navigate('Leads');setTimeout(()=>document.querySelector('[aria-label="Search records"]')?.focus(),0)}
 
- function Table({rows,quotation=false}){return <div className="tablewrap"><table><thead><tr><th>Customer / contact</th><th>Customer type</th><th>{quotation?'Quotation value':'Estimated value'}</th><th>Stage / status</th><th>{quotation?'Expiry':'Next follow-up'}</th><th>Owner</th></tr></thead><tbody>{rows.map(l=><tr key={l.id}><td><button className="record" onClick={()=>open('detail',l.id)}>{l.customer}</button><small>{l.contact} · {l.siteType||'Site type pending'}</small></td><td><CustomerTypeBadge record={l}/></td><td>{money(quotation?net(l):l.value)}<small>{quotation?`${l.quote.discount}% discount`:l.service||'Service pending'}</small></td><td><Badge text={quotation?l.quote.status:l.stage}/>{!quotation&&l.temperature&&<small>{l.temperature} interest</small>}{l.deleted&&<Badge text="Archived"/>}</td><td className={!quotation&&overdue.some(x=>x.id===l.id)?'red':''}>{quotation?l.quote.expiry:l.followUp||'Not scheduled'}</td><td>{names(quotation||l.stage==='Handed off'?l.salesOwner:l.owner)}<small>{l.team} team</small></td></tr>)}</tbody></table>{!rows.length&&<div className="empty"><h3>No matching records</h3><p>{'Try another filter or switch the viewing role.'}</p></div>}</div>}
+ function Table({rows,quotation=false}){return <WorkspaceRecordTable records={rows.map(record=>({...record,kind:'lead'}))} users={state.users} role={u.role} context={quotation?'quotations':'leads'} onOpen={(type,record)=>open(type,record.id)} label={quotation?'Quotations':'Leads'} empty="No records match this view."/>}
 
  const audit=state.audit.filter(a=>isBusinessActivity(a)&&(u.role==='Admin'||a.recordId&&(allLeads.some(l=>l.id===a.recordId)||allEnquiries.some(e=>e.id===a.recordId))||a.actor===u.name||u.role.endsWith('Manager')&&a.team===u.team));
  const Audit=({limit})=><div className="list audit">{audit.slice(0,limit||audit.length).map(a=><div key={a.id}><History size={18}/><strong>{activityText(a.action)}<small>{a.record} · {activityText(a.detail)}</small></strong><span>{a.actor}<small>{a.role} · {stamp(a.at)}</small></span></div>)}</div>;
  const pageLabel=destinations.find(([name])=>name===page)?.[1]||page;
- function ApprovalQueue(){return <div className="list">{pending.map(l=><div key={l.id}><strong><button className="record" onClick={()=>open('detail',l.id)}>{l.customer}</button><small>{money(net(l))} · {l.quote.discount}% discount · {names(l.salesOwner)}</small></strong><Action cap="approve" l={l} label="Approve discount" onClick={()=>run('approve',{id:l.id})}/></div>)}{!pending.length&&<p className="emptytext">All visible discount requests have been reviewed.</p>}</div>}
+ function ApprovalQueue(){return <WorkspaceRecordTable records={pending.map(record=>({...record,kind:'lead'}))} users={state.users} role={u.role} context="approvals" label="Discount approval queue" onOpen={(type,record)=>open(type,record.id)} empty="All visible discount requests have been reviewed." renderAction={record=><Action cap="approve" l={record} label="Approve discount" onClick={()=>run('approve',{id:record.id})}/>}/>}
  const matchingRows=(page==='Quotations'?quotes:leads).filter(l=>filter==='Archived'?l.deleted:!l.deleted).filter(l=>(filter==='All'||filter==='Archived'||filter==='Overdue'&&overdue.some(x=>x.id===l.id)||l.stage===filter||l.quote?.status===filter)&&`${l.customer} ${l.contact} ${l.phone}`.toLowerCase().includes(query.toLowerCase()));
  const scopedRows=filterCustomerType(matchingRows,customerFilter);
 
  const selected=state.leads.find(l=>l.id===modal?.id),selectedEnquiry=state.enquiries.find(e=>e.id===modal?.id);
  const selectedActions=recordActions(state,u,selected);
  if(!hydrated)return <><DeviceNotice/><main className="loading"><p className="eyebrow">ID PEST</p><h1>Opening your workspace...</h1></main></>;
- return <AccessContext.Provider value={{state,user:u,notify:setNotice}}><DeviceNotice/><div className="app workspace-shell"><div className="corner-brand" aria-hidden="true"><img src="/leaf-mark.svg" alt="" width="280" height="280"/></div><WorkspaceSidebar items={nav} page={page} user={u} onNavigate={navigate} onSearch={findCustomer}/><main className="main"><header className="topbar workspace-topbar"><FluidNav items={nav} page={page} onNavigate={navigate}/><div className="account-controls"><label className="viewas" title="Read upward: CRM intake, Sales, then Admin."><span>Viewing as</span><select aria-label="Viewing as" value={u.role} onChange={e=>switchRole(e.target.value)}>{[['Management',['Admin']],['Sales',['Sales Manager','Sales Executive']],['CRM intake',['CRM Manager','CRM Executive']]].map(([label,roles])=><optgroup key={label} label={label}>{roles.map(r=><option key={r} disabled={!state.users.some(x=>x.active&&x.role===r)}>{r}</option>)}</optgroup>)}</select></label><details className="account-menu"><summary aria-label="Workspace options"><MoreHorizontal size={20}/></summary><div className="account-popover"><strong>{u.name}</strong><small>{u.team} team / {u.role}</small>{can(state,u,'users')&&<button onClick={e=>{setPage('Team & access');e.currentTarget.closest('details').open=false}}><Settings size={16}/>Team & access</button>}<button onClick={e=>{setShowRules(!showRules);e.currentTarget.closest('details').open=false}}><Info size={16}/>Workflow rules</button><button onClick={e=>{open('reset');e.currentTarget.closest('details').open=false}}><RotateCcw size={16}/>Reset workspace</button></div></details></div></header><div className="content" key={page+u.id}>{u.role!=='Admin'&&['Enquiries','Leads','Quotations'].includes(page)&&<RoleSummary data={{user:u,leads,enquiries}} onOpen={(type,record)=>open(type,record.id)}/>}
+ return <AccessContext.Provider value={{state,user:u,notify:setNotice}}><DeviceNotice/><div className={`app workspace-shell${sidebarExpanded ? " sidebar-expanded" : ""}`}><div className="corner-brand" aria-hidden="true"><img src="/leaf-mark.svg" alt="" width="280" height="280"/></div><WorkspaceSidebar items={nav} page={page} user={u} users={state.users} onSwitchRole={switchRole} onRules={()=>{setShowRules(value=>!value);window.scrollTo({top:0,behavior:'smooth'})}} onReset={()=>open('reset')} expanded={sidebarExpanded} onToggle={()=>setSidebarExpanded(value=>!value)} onNavigate={navigate} onSearch={findCustomer}/>{sidebarExpanded&&<button type="button" className="sidebar-backdrop" aria-label="Close navigation sidebar" onClick={()=>setSidebarExpanded(false)}/>}<main className="main"><div className="content" key={page+u.id}> {showRules&&<Panel title="Workflow rules"><div className="list"><div><strong>Discount approval threshold</strong><span>Above 10% requires Sales Manager approval.</span></div><div><strong>Before a lead</strong><span>Capture the person and optional company. Confirm and send directly to a Sales Executive, follow up, or close with a reason.</span></div><div><strong>Mandatory handoff fields</strong><span>Customer name, phone and source. Sales collects service and site requirements.</span></div><div><strong>Quotation ownership</strong><span>Assigned Sales Executive owns the quote; team manager can edit and approve.</span></div></div></Panel>}{u.role!=='Admin'&&['Enquiries','Leads','Quotations'].includes(page)&&<RoleSummary data={{user:u,users:state.users,leads,enquiries}} onOpen={(type,record)=>open(type,record.id)}/>}
  {!['Overview','CRM'].includes(page)&&<div className="heading compact-heading"><h1>{pageLabel}</h1>{['Enquiries','Leads'].includes(page)&&<Action cap="intake" label="New enquiry" primary onClick={()=>open('enquiryCreate')}/>}</div>}
 
- {showRules&&<Panel title="Workflow rules"><div className="list"><div><strong>Discount approval threshold</strong><span>Above 10% requires Sales Manager approval.</span></div><div><strong>Before a lead</strong><span>Capture the person and optional company. Confirm and send directly to a Sales Executive, follow up, or close with a reason.</span></div><div><strong>Mandatory handoff fields</strong><span>Customer name, phone and source. Sales collects service and site requirements.</span></div><div><strong>Quotation ownership</strong><span>Assigned Sales Executive owns the quote; team manager can edit and approve.</span></div></div></Panel>}
+
  {page==='Enquiries'&&<Enquiries state={state} user={u} records={enquiries} onOpen={open}/>}
 
  {page==='Overview'&&u.role==='Admin'&&<AdminMaster key={masterVersion} onNavigate={navigateFromMaster}/>}

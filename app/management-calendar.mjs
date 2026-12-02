@@ -26,6 +26,16 @@ export const dateLabel = (key, options = {day: 'numeric', month: 'long', year: '
 export const eventsOnDate = (events, date, type = 'all') => events.filter(event => event.date === date && (type === 'all' || event.type === type));
 export const dailyTotals = (events, date) => Object.fromEntries(EVENT_TYPES.map(type => [type.id, eventsOnDate(events, date, type.id).length]));
 
+// Include each kind of activity before filling the remaining preview rows.
+export function activityPreview(events, limit = 5) {
+  const groups=EVENT_TYPES.map(type=>events.filter(event=>event.type===type.id));
+  const rows=[];
+  for(let index=0;rows.length<limit&&groups.some(group=>index<group.length);index++) {
+    for(const group of groups) {if(group[index]&&rows.length<limit)rows.push(group[index]);}
+  }
+  return rows;
+}
+
 // Frontend-only daily history. Today matches the Master snapshot; previous dates
 // show distinct completed jobs, invoice creation events and stock alerts.
 export function buildCalendarEvents(today) {

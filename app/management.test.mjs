@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {monthDays, shiftDate, shiftMonth, buildCalendarEvents, eventsOnDate, dailyTotals} from './management-calendar.mjs';
+import {monthDays, shiftDate, shiftMonth, buildCalendarEvents, eventsOnDate, dailyTotals, activityPreview} from './management-calendar.mjs';
 import {recordActions} from './record-actions.mjs';
 import {seed, apply, current, isBusinessActivity, visible, visibleEnquiry, day, migrateWorkspace} from './workspace-model.mjs';
 import {navigationFor} from './workspace-navigation.mjs';
@@ -33,6 +33,19 @@ test('daily history distinguishes completed work, invoice creation and stock ale
   assert.equal(new Set(events.map(event => event.id)).size, events.length);
   assert.ok(events.filter(event => event.type === 'job').every(event => event.status === 'Completed'));
   assert.deepEqual(events, original);
+});
+
+test('calendar preview represents every available category without duplicating or changing daily records', () => {
+  const events=eventsOnDate(buildCalendarEvents('2026-12-02'),'2026-12-02'),original=structuredClone(events);
+  const preview=activityPreview(events);
+  assert.equal(preview.length,5);
+  assert.deepEqual(new Set(preview.map(event=>event.type)),new Set(['job','invoice','stock']));
+  assert.equal(new Set(preview.map(event=>event.id)).size,5);
+  assert.ok(preview.every(event=>event.date==='2026-12-02'&&events.includes(event)));
+  const invoices=events.filter(event=>event.type==='invoice');
+  assert.deepEqual(activityPreview(invoices),invoices);
+  assert.deepEqual(activityPreview([]),[]);
+  assert.deepEqual(events,original);
 });
 
 test('record options match the current role, record ownership and stage', () => {

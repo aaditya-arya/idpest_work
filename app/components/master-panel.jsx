@@ -2,51 +2,69 @@
 
 import React, {useEffect, useMemo, useRef, useState} from 'react';
 import {ArrowLeft, ArrowUpRight, ChevronRight, Users, FileText, CalendarDays, HardHat, Package, ShoppingCart, Phone, Wallet, CalendarCheck, UserRoundCheck} from 'lucide-react';
-import {COLLECTIONS, DEPARTMENTS, MANAGEMENT_METRICS} from '../master-data.mjs';
+import {COLLECTIONS, DEPARTMENTS, MANAGEMENT_METRICS, rupees} from '../master-data.mjs';
 import {buildCalendarEvents} from '../management-calendar.mjs';
 import {day} from '../workspace-model.mjs';
 import BusinessCalendar from './business-calendar';
 import FieldLabel from './field-label';
+import GlanceCard from './glance-card';
+import {CustomerTypeBadge} from './customer-type-controls';
 
 const departmentIcons = {crm: Users, sales: FileText, purchase: ShoppingCart, store: Package, operations: CalendarDays, hr: UserRoundCheck, technician: HardHat};
 
 const metricIcons = {jobs: CalendarCheck, enquiries: Phone, payments: Wallet, stock: Package};
-const recordIcons = {jobs: CalendarCheck, enquiries: Phone, payments: Wallet, stock: Package, purchases: ShoppingCart, quotations: FileText, teams: HardHat, people: Users};
 
 export function ManagementHome({onSelect, onNavigate}) {
   return <>
     <h1 className="sr-only" id="master-title">Master business overview</h1>
     <div className="master-metrics" aria-label="Business at a glance">
-      {MANAGEMENT_METRICS.map(metric => {const Icon=metricIcons[metric.id];return <button key={metric.id} className={`master-metric master-tone-${metric.tone}`} onClick={() => onSelect({collection: metric.id})} aria-label={`${metric.label}: ${metric.value}. ${metric.hint}`}>
-        <span><span className="master-metric-label"><Icon size={20} aria-hidden="true"/>{metric.label}</span><ArrowUpRight size={18}/></span><strong>{metric.value}</strong><small>{metric.hint}</small>
-      </button>})}
+      {MANAGEMENT_METRICS.map(metric => {
+        const records=COLLECTIONS[metric.id].rows;
+        const priority=metric.id==='jobs'?[...records.filter(record=>record.status==='In progress').slice(0,2),...records.filter(record=>record.status==='Scheduled').slice(0,2),...records.filter(record=>record.status==='Completed').slice(0,1)]:[];
+        const ordered=[...priority,...records.filter(record=>!priority.includes(record))];
+        const rows=ordered.map(record=>({id:record.id,title:record.title,detail:metric.id==='payments'?`${record.id} · ${record.status}`:record.subtitle,trailing:metric.id==='payments'?record.subtitle.split(' · ')[0]:record.status,record}));
+        const open=()=>onSelect({collection:metric.id});
+        return <GlanceCard key={metric.id} className={`master-metric master-tone-${metric.tone}`} title={metric.label} columnLabel={metric.id==='payments'?'Outstanding':metric.id==='jobs'?'Stage':'Status'} value={metric.value} hint={metric.id==='jobs'?`${records.filter(row=>row.status==='Completed').length} completed · ${records.filter(row=>row.status==='In progress').length} in progress`:metric.hint} Icon={metricIcons[metric.id]} rows={rows} onOpen={open} onOpenRow={record=>onSelect({collection:metric.id,recordId:record.id})}>
+          {metric.id==='stock'&&<div className="stock-glance" aria-label="Stock available against minimum">{records.slice(0,5).map((record,index)=><button type="button" key={record.id} onClick={()=>onSelect({collection:'stock',recordId:record.id})} title={record.title}><span className="stock-glance-name">{['Gloves','Cartridges','Sealing tape','Placards','Labels'][index]}</span><span className="stock-level-track" aria-hidden="true"><i style={{height:`${Math.min(100,record.quantity/record.minimum*100)}%`}}/></span><strong>{record.quantity}<small>{record.unit}</small><small>min {record.minimum}</small></strong></button>)}<p>Available / minimum level · select an item for details</p></div>}
+        </GlanceCard>;
+      })}
     </div>
-    <div className="master-section-title"><h3>Departments</h3><span>7 connected teams</span></div>
+    <div className="master-department-section"><div className="master-section-title"><h3>Departments</h3><span>7 connected teams</span></div>
     <div className="master-departments">
       {DEPARTMENTS.map(department => {
         const Icon = departmentIcons[department.id];
         return <button key={department.id} onClick={() => department.id === 'crm' ? onNavigate('CRM') : onSelect({department: department.id})}><span className="master-department-icon"><Icon size={20}/></span><span><strong>{department.name}</strong><small>{department.caption}</small></span><ChevronRight size={18}/></button>;
       })}
     </div>
-    <button className="master-case-link" onClick={() => onNavigate('CRM')}><span><strong>Open CRM overview</strong><small>Current enquiries, follow-ups, pipeline and team workload</small></span><ArrowUpRight size={21}/></button>
+    <button className="master-case-link" onClick={() => onNavigate('CRM')}><span><strong>Open CRM overview</strong><small>Current enquiries, follow-ups, pipeline and team workload</small></span><ArrowUpRight size={21}/></button></div>
   </>;
 }
 
-export function ManagementDetail({selection, onNavigate}) {
-  const department = DEPARTMENTS.find(item => item.id === selection.department);
-  const collection = COLLECTIONS[department?.collection || selection.collection];
-  if (!collection) return null;
-  const RowIcon=recordIcons[department?.collection || selection.collection]||FileText;
+const field=(record,label)=>record.fields.find(([name])=>name===label)?.[1]||'?';
+function ManagementRecords({records,collectionId,onSelect}) {
+  const extras={
+    jobs:[['Location',row=>field(row,'Location')],['Time',row=>field(row,'Time')],['Technician',row=>field(row,'Assigned technician')]],
+    enquiries:[['Contact',row=>field(row,'Contact')],['Phone number',row=>row.phone||'?'],['Customer type',row=><CustomerTypeBadge record={row}/>],['Source',row=>field(row,'Source')]],
+    payments:[['Outstanding',row=>rupees(row.amount)],['Location',row=>field(row,'Location')]],
+    stock:[['Available',row=>`${row.quantity} ${row.unit}`],['Minimum',row=>row.minimum],['Store',row=>field(row,'Store location')]],
+    quotations:[['Value',row=>rupees(row.amount)],['Sales owner',row=>field(row,'Sales owner')]],
+    purchases:[['Supplier',row=>field(row,'Supplier')],['Value',row=>rupees(row.amount)]],
+    people:[['Department',row=>field(row,'Department')],['Role',row=>field(row,'Role')]],
+    teams:[['Assignments',row=>row.subtitle]]
+  }[collectionId]||[];
+  return <div className="tablewrap workspace-record-table"><table aria-label={COLLECTIONS[collectionId].title}><thead><tr><th scope="col">#</th><th scope="col">Reference</th><th scope="col">{collectionId==='stock'?'Item':collectionId==='people'||collectionId==='teams'?'Name':'Customer / subject'}</th>{extras.map(([label])=><th key={label} scope="col">{label}</th>)}<th scope="col">{collectionId==='jobs'?'Job stage':'Status'}</th></tr></thead><tbody>{records.map((record,index)=><tr key={record.id}><td className="row-number">{index+1}</td><td>{record.id}</td><td><button type="button" className="record" onClick={()=>onSelect(record)}>{record.title}</button></td>{extras.map(([label,render])=><td key={label}>{render(record)}</td>)}<td><span className="badge">{record.status}</span></td></tr>)}</tbody></table></div>;
+}
+
+export function ManagementDetail({selection,onNavigate,onSelect}) {
+  const department=DEPARTMENTS.find(item=>item.id===selection.department);
+  const collectionId=department?.collection||selection.collection,collection=COLLECTIONS[collectionId];
+  if(!collection)return null;
+  const selected=collection.rows.find(record=>record.id===selection.recordId);
   return <>
-    <div className="master-intro"><p className="eyebrow">{department ? 'DEPARTMENT OVERVIEW' : 'BUSINESS OVERVIEW'}</p><h2 id="master-title">{department?.name || collection.title}</h2><p>{department?.summary || collection.description}</p></div>
-    {department && <div className="master-department-stats">{department.stats.map(([label, value]) => <div key={label}><span>{label}</span><strong>{value}</strong></div>)}</div>}
-    <div className="master-section-title"><h3>{collection.title}</h3><span>{collection.rows.length} {collection.rows.length === 1 ? 'record' : 'records'}</span></div>
-    <p className="master-list-hint">Select a record for its details and next step.</p>
-    <div className="master-records">{collection.rows.map(record => <details key={record.id} className="master-record">
-      <summary><span className="master-record-symbol"><RowIcon size={23} aria-hidden="true"/></span><span className="master-record-summary-body"><small className="master-record-id">{record.id}</small><strong>{record.title}</strong><small>{record.subtitle}</small><span className="master-record-status">{record.status}</span></span><ChevronRight size={18}/></summary>
-      <dl>{record.fields.map(([label, value]) => <div key={label}><dt><FieldLabel label={label}/></dt><dd>{value}</dd></div>)}</dl>
-    </details>)}</div>
-    {['crm', 'sales'].includes(department?.id) && <button className="master-case-link" onClick={() => onNavigate(department.id === 'sales' ? 'Leads' : 'Enquiries')}><span><strong>{department.id === 'sales' ? 'Open sales opportunities' : 'Open CRM enquiries'}</strong><small>Continue in the current workspace</small></span><ArrowUpRight size={21}/></button>}
+    <div className="master-intro"><h2 id="master-title">{collection.title}</h2><p>{selected?'Record details and next step.':collection.description}</p></div>
+    {department&&!selected&&<div className="master-department-stats">{department.stats.map(([label,value])=><div key={label}><span>{label}</span><strong>{value}</strong></div>)}</div>}
+    {selected?<article className="management-record-detail"><header><span className="management-reference">{selected.id}</span><h3>{selected.title}</h3><span className="badge">{selected.status}</span></header><dl>{selected.fields.filter(([label])=>label!=='Next step').map(([label,value])=><div key={label}><dt><FieldLabel label={label}/></dt><dd>{value}</dd></div>)}</dl><div className="management-next-step"><strong>Next step</strong><p>{field(selected,'Next step')}</p></div><button type="button" className="textbutton" onClick={()=>onSelect({...selection,recordId:undefined})}>View all {collection.rows.length} records</button></article>:<><div className="master-section-title"><h3>{collection.rows.length} records</h3><span>Select a name to open details</span></div><ManagementRecords records={collection.rows} collectionId={collectionId} onSelect={record=>onSelect({...selection,recordId:record.id})}/></>}
+    {['crm','sales'].includes(department?.id)&&<button className="master-case-link" onClick={()=>onNavigate(department.id==='sales'?'Leads':'Enquiries')}><span><strong>{department.id==='sales'?'Open sales opportunities':'Open CRM enquiries'}</strong></span></button>}
   </>;
 }
 
@@ -60,10 +78,10 @@ export default function AdminMaster({onNavigate}) {
     else if (previousSelection.current) {window.scrollTo({top: 0, behavior: 'instant'}); content.current?.querySelector('button')?.focus({preventScroll: true});}
     previousSelection.current = selection;
   }, [selection]);
-  return <div className="admin-master-layout">
+  return <div className={`admin-master-layout ${selection?'master-detail-layout':'master-home-layout'}`}>
     <section className="master-main" aria-label="Master business overview" ref={content}>
       {selection && <div className="master-detail-nav"><button ref={back} className="master-page-back" onClick={() => setSelection(null)}><ArrowLeft size={19}/>Back to overview</button><span>{selection.department ? 'Department' : 'Business overview'}</span></div>}
-      <div key={selection?.department || selection?.collection || 'overview'} className="master-view">{selection ? <ManagementDetail selection={selection} onNavigate={onNavigate}/> : <ManagementHome onSelect={setSelection} onNavigate={onNavigate}/>}</div>
+      <div key={selection?.department || selection?.collection || 'overview'} className="master-view">{selection ? <ManagementDetail selection={selection} onNavigate={onNavigate} onSelect={setSelection}/> : <ManagementHome onSelect={setSelection} onNavigate={onNavigate}/>}</div>
     </section>
     <BusinessCalendar events={events} today={today}/>
   </div>;

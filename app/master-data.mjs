@@ -29,6 +29,7 @@ const customers = [
   ['Dwarkesh Export House', 'Mundra', 'Container fumigation'],
 ];
 const people = ['Hitesh Patel', 'Nirali Shah', 'Dhruv Mehta', 'Kavita Joshi', 'Pranav Desai', 'Jayesh Trivedi'];
+const contactPhones=['9825116042','9879532841','9825094267','9879145038','9825713064','9879628140'];
 const technicians = ['Sanjay Parmar', 'Imran Shaikh', 'Deepak Solanki', 'Bhavesh Patel', 'Mahesh Rathod', 'Vishal Chavda'];
 const sources = ['Phone call', 'Website', 'Referral', 'Field enquiry'];
 const enquirySources = [...Array(7).fill(sources[0]), ...Array(5).fill(sources[1]), ...Array(4).fill(sources[2]), ...Array(2).fill(sources[3])];
@@ -38,7 +39,7 @@ const jobs = customers.map(([customer, city, service], i) => {
   const time = `${String(Math.floor(minutes / 60)).padStart(2, '0')}:${String(minutes % 60).padStart(2, '0')}`;
   return {id: `JOB-${1201 + i}`, title: customer, subtitle: `${city} · ${time}`, status: i < 6 ? 'Completed' : i < 14 ? 'In progress' : 'Scheduled', fields: [['Service', service], ['Location', city], ['Time', `${time} today`], ['Assigned technician', technicians[i % 6]], ['Scope', i === 0 ? '20 export containers' : service.includes('Container') ? '12 export containers' : 'Site treatment and inspection'], ['Coordinator', 'Neha Shah'], ['Next step', i < 6 ? 'Review completion documents' : i < 14 ? 'Complete checklist and site sign-off' : 'Confirm site readiness before departure']]};
 });
-const enquiries = customers.slice(0, 18).map(([customer, city, service], i) => ({id: `ENQ-${2101 + i}`, title: customer, subtitle: `${city} · ${enquirySources[i]}`, status: i % 3 === 0 ? 'Follow-up due' : 'New enquiry', fields: [['Contact', people[i % people.length]], ['Source', enquirySources[i]], ['Location', city], ['Requirement', service], ['CRM owner', i % 2 ? 'Arjun Mehta' : 'Riya Patel'], ['Next step', i % 3 === 0 ? 'Call today to confirm the requirement' : 'Review contact details and decide whether to create a lead']]}));
+const enquiries = customers.slice(0, 18).map(([customer, city, service], i) => ({id: `ENQ-${2101 + i}`, title: customer, onBehalf:'Company', phone:contactPhones[i % people.length], subtitle: `${city} · ${enquirySources[i]}`, status: i % 3 === 0 ? 'Follow-up due' : 'New enquiry', fields: [['Contact', people[i % people.length]], ['Phone',contactPhones[i % people.length]],['Customer type','Company'], ['Source', enquirySources[i]], ['Location', city], ['Requirement', service], ['CRM owner', i % 2 ? 'Arjun Mehta' : 'Riya Patel'], ['Next step', i % 3 === 0 ? 'Call today to confirm the requirement' : 'Review contact details and decide whether to create a lead']]}));
 const payments = [
   ['INV-1081', 'Surya Rice Exports', 'Mundra', 180000, 'Overdue', 'Due 3 days ago'],
   ['INV-1084', 'Kutch Grain Traders', 'Gandhidham', 125000, 'Due today', 'Due today'],
@@ -51,7 +52,7 @@ const stock = [
   ['STK-03', 'Container sealing tape', 14, 40, 'rolls', 'Dispatch store'],
   ['STK-04', 'Warning placards', 18, 50, 'pieces', 'Dispatch store'],
   ['STK-05', 'Inspection labels', 45, 100, 'pieces', 'Main store'],
-].map(([id, title, quantity, minimum, unit, location]) => ({id, title, quantity, minimum, subtitle: `${quantity} ${unit} available · minimum ${minimum}`, status: 'Low stock', fields: [['Available', `${quantity} ${unit}`], ['Minimum level', `${minimum} ${unit}`], ['Store location', location], ['Store owner', 'Nilesh Patel'], ['Next step', 'Review replenishment request with Purchase']]}));
+].map(([id, title, quantity, minimum, unit, location]) => ({id, title, quantity, minimum, unit, subtitle: `${quantity} ${unit} available · minimum ${minimum}`, status: 'Low stock', fields: [['Available', `${quantity} ${unit}`], ['Minimum level', `${minimum} ${unit}`], ['Store location', location], ['Store owner', 'Nilesh Patel'], ['Next step', 'Review replenishment request with Purchase']]}));
 const purchases = [
   ['PO-401', 'Safety equipment replenishment', 'Gujarat Safety Supplies', 38000, 'Approval needed', 'Protective gloves and respirator cartridges'],
   ['PO-402', 'Container consumables', 'Saurashtra Industrial Supply', 22500, 'Ordered', 'Sealing tape and warning placards'],

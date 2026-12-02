@@ -87,14 +87,3 @@ export function useLiquidIndicator(container, signature) {
   }, [container,signature]);
   return position;
 }
-
-export function FluidNav({items, page, onNavigate}) {
-  const nav = useRef(null);
-  const pill = useLiquidIndicator(nav, page+'|'+items.map(([name,,label])=>name+label).join('|'));
-  return <div className="nav-scroll-shell">
-    <nav ref={nav} className="fluid-nav" aria-label="Main navigation" data-ready={!!pill}>
-      {pill && <span className="nav-water-pill" aria-hidden="true" style={{width:pill.width,height:pill.height,transform:`translate3d(${pill.left}px,${pill.top}px,0)`}}/>}
-      {items.map(([name, Icon, label]) => <button key={name} type="button" className={page === name ? 'active' : ''} aria-current={page === name ? 'page' : undefined} onClick={() => onNavigate(name)}>{Icon && <span className="nav-liquid-icon" aria-hidden="true"><Icon size={19}/></span>}<span>{label || name}</span></button>)}
-    </nav>
-  </div>;
-}
