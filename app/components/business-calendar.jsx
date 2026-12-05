@@ -1,21 +1,24 @@
 'use client';
 import React, {useMemo, useState} from 'react';
-import FieldLabel from './field-label';
+import {transitionWorkspace} from '../workspace-motion.mjs';
+import WorkspaceDialog from './workspace-dialog';
+import {RecordHero,RecordSection,RecordFields} from './record-detail';
 import {ChevronLeft, ChevronRight, CheckCheck, FileText, Package} from 'lucide-react';
 import {EVENT_TYPES, dateLabel, shiftDate, shiftMonth, monthDays, eventsOnDate, dailyTotals, activityPreview} from '../management-calendar.mjs';
 
 const icons = {job: CheckCheck, invoice: FileText, stock: Package};
 export function CalendarActivity({events, selectedDate, category = 'all'}) {
   const rows = eventsOnDate(events, selectedDate, category);
-  const [expanded,setExpanded]=useState(false);
+  const [expanded,setExpanded]=useState(false),[activeEvent,setActiveEvent]=useState(null);
   const preview=expanded?rows:activityPreview(rows);
   return <div className="calendar-events" aria-live="polite" aria-label={`Activity on ${dateLabel(selectedDate)}`}>
     {!!rows.length&&<p className="calendar-preview-caption">{expanded?rows.length:Math.min(5,rows.length)} of {rows.length} activities{category==='all'?' · jobs, invoices & stock':''}</p>}
     {preview.map(event => {
       const type = EVENT_TYPES.find(item => item.id === event.type), Icon = icons[event.type];
-      return <details key={event.id} className={`calendar-event event-${event.type}`}><summary><span className="calendar-event-icon"><Icon size={17}/></span><span><small>{type.singular}</small><strong>{event.title}</strong><small>{event.subtitle}</small></span><ChevronRight size={16}/></summary><dl>{event.fields.map(([label, value]) => <div key={label}><dt><FieldLabel label={label}/></dt><dd>{value}</dd></div>)}</dl></details>;
+      return <button type="button" key={event.id} className={`calendar-event calendar-event-open event-${event.type}`} aria-label={`Open ${type.singular.toLowerCase()}: ${event.title}`} onClick={()=>transitionWorkspace(()=>setActiveEvent(event),{kind:'drawer'})}><span className="calendar-event-icon"><Icon size={17}/></span><span><small>{type.singular}</small><strong>{event.title}</strong><small>{event.subtitle}</small></span><ChevronRight size={16}/></button>;
     })}
     {!rows.length && <p className="calendar-empty">{category === 'all' ? 'No activity recorded for this date.' : `No ${EVENT_TYPES.find(type => type.id === category).label.toLowerCase()} recorded for this date.`}</p>}
+    {activeEvent&&<WorkspaceDialog title={activeEvent.title} subtitle={`${EVENT_TYPES.find(type=>type.id===activeEvent.type).singular} / ${dateLabel(selectedDate)}`} onClose={()=>setActiveEvent(null)}>{({onCancel})=><div className="record-detail-view"><div className="record-detail-body"><RecordHero reference={activeEvent.id} status={activeEvent.type==='job'?'Completed':activeEvent.type==='invoice'?'Created':'Low stock'} subtitle={activeEvent.subtitle} Icon={icons[activeEvent.type]}/></div><div className="record-tab-panel"><RecordSection title="Activity details"><RecordFields fields={activeEvent.fields}/></RecordSection></div><div className="formfooter drawer-actionbar"><button type="button" onClick={onCancel}>Close</button></div></div>}</WorkspaceDialog>}
     {rows.length>5&&<button type="button" className="textbutton calendar-expand" onClick={()=>setExpanded(value=>!value)}>{expanded?'Show five activities':`View all ${rows.length} activities`}</button>}
   </div>;
 }
@@ -41,7 +44,7 @@ export default function BusinessCalendar({events, today}) {
       <div className="calendar-month-nav"><button className="icon" aria-label="Previous month" onClick={() => setMonth(shiftMonth(month, -1))}><ChevronLeft size={18}/></button><h3 aria-live="polite">{dateLabel(month, {month: 'long', year: 'numeric'})}</h3><button className="icon" aria-label="Next month" onClick={() => setMonth(shiftMonth(month, 1))}><ChevronRight size={18}/></button></div>
       <div className="calendar-month-totals" aria-label="Activity recorded this month">{EVENT_TYPES.map(type=><div key={type.id}>{React.createElement(icons[type.id],{size:17,'aria-hidden':true})}<strong>{monthTotals[type.id]}</strong><span>{type.id==='job'?'Jobs done':type.id==='invoice'?'Invoices':'Stock alerts'}</span></div>)}</div>
       <div className="calendar-weekdays" aria-hidden="true">{['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'].map(day => <span key={day}>{day}</span>)}</div>
-      <div className="calendar-days" role="group" aria-label={dateLabel(month, {month: 'long', year: 'numeric'})}>{cells.map((date,index)=>{
+      <div key={month.slice(0,7)} className="calendar-days" role="group" aria-label={dateLabel(month, {month: 'long', year: 'numeric'})}>{cells.map((date,index)=>{
         if(!date)return <span key={`blank-${index}`} aria-hidden="true"/>;
         const counts=byDate.get(date),total=counts?Object.values(counts).reduce((sum,count)=>sum+count,0):0;
         return <button key={date} data-calendar-date={date} className={(date===selectedDate?'selected ':'')+(date===today?'is-today':'')} aria-pressed={date===selectedDate} aria-current={date===today?'date':undefined} aria-label={`${dateLabel(date)}${date===today?', today':''}${counts?`, ${counts.job} jobs done, ${counts.invoice} invoices, ${counts.stock} stock alerts`:', no activity'}`} onClick={()=>chooseDate(date)} onKeyDown={event=>moveSelection(event,date)}><span>{Number(date.slice(-2))}</span><span className={`calendar-cell-count${total?' has-activity':''}`} aria-hidden="true">{total||'–'}</span></button>;

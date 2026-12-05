@@ -1,0 +1,19 @@
+'use client';
+import {ClipboardList,Check,Clock3,ArrowUpRight} from 'lucide-react';
+import FieldLabel from './field-label';
+
+export function RecordHero({reference,status,subtitle,amount,caption,Icon=ClipboardList}) {
+ return <div className="record-hero"><span className="record-hero-icon"><Icon size={25} strokeWidth={1.6}/></span><div className="record-hero-copy"><span className="record-reference" title={reference}>{reference||'Customer record'}</span>{subtitle&&<p>{subtitle}</p>}<span className={'badge '+String(status||'').toLowerCase().replaceAll(' ','-')}>{status||'Open'}</span></div>{amount&&<div className="record-hero-value"><strong>{amount}</strong><span>{caption}</span></div>}</div>;
+}
+export function RecordSection({title,description,children,action}) {
+ return <section className="record-section"><div className="record-section-heading"><div><h3>{title}</h3>{description&&<p>{description}</p>}</div>{action}</div>{children}</section>;
+}
+export function RecordFields({fields}) {
+ return <dl className="record-fields">{fields.map(([label,value])=><div key={label} className={String(value||'').length>85?'field-wide':undefined}><dt><FieldLabel label={label}/></dt><dd>{value||<span className="muted">Not captured</span>}</dd></div>)}</dl>;
+}
+export function RecordProgress({steps,current}) {
+ return <ol className="record-progress" aria-label="Current progress">{steps.map((label,index)=><li key={label} className={index<current?'done':index===current?'current':''} aria-current={index===current?'step':undefined}><span>{index<current?<Check size={13}/>:index===current?<Clock3 size={13}/>:<i/>}</span><strong>{label}</strong></li>)}</ol>;
+}
+export function RecordNextStep({children}) {
+ return <div className="record-next-step"><ArrowUpRight size={19}/><div><strong>Next step</strong><p>{children}</p></div></div>;
+}

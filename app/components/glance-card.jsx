@@ -1,4 +1,5 @@
 'use client';
+import RecordRow from './record-row';
 
 const money=value=>new Intl.NumberFormat('en-IN',{style:'currency',currency:'INR',maximumFractionDigits:0}).format(value);
 const shortDate=value=>value?new Date(value.length===10?`${value}T12:00:00+05:30`:value).toLocaleDateString('en-IN',{timeZone:'Asia/Kolkata',day:'numeric',month:'short'}):'Not scheduled';
@@ -22,12 +23,12 @@ export function workspacePreview(record, context) {
 }
 
 export default function GlanceCard({title,value,hint,Icon,rows=[],onOpen,onOpenRow,className='',selected,children,columnLabel='Status',empty='Nothing waiting in this view.'}) {
-  return <section className={`glance-card ${className}`} aria-label={title} data-selected={selected || undefined}>
+  return <section className={`glance-card ${className}`} aria-label={title} data-selected={selected || undefined} onClick={event=>{if(!event.target.closest('button,a,input,select,textarea,summary,tr'))onOpen()}}>
     <button type="button" className="glance-open" onClick={onOpen} aria-pressed={selected}>
       <span className="glance-symbol" aria-hidden="true"><Icon size={30}/></span><span className="glance-title">{title}</span>
       <strong className="glance-value">{value}</strong><span className="glance-hint">{hint}</span>
     </button>
-    {children || <div className="glance-preview"><table aria-label={`${title} preview`}><thead><tr><th scope="col">#</th><th scope="col">Customer</th><th scope="col">{columnLabel}</th></tr></thead><tbody>{rows.slice(0,5).map((row,index)=>{const description=[row.title,row.detail,row.trailing].filter(Boolean).join(' · ');return <tr key={row.id}><td className="row-number">{index+1}</td><td><button type="button" title={description} aria-label={description} onClick={()=>onOpenRow(row.record)}>{row.title}</button></td><td><span className="glance-stage" data-stage={row.trailing}>{row.trailing||'—'}</span></td></tr>})}</tbody></table>{!rows.length&&<p className="glance-empty">{empty}</p>}</div>}
+    {children || <div className="glance-preview">{!!rows.length&&<table aria-label={`${title} preview`}><thead><tr><th scope="col">Customer</th><th scope="col">{columnLabel}</th></tr></thead><tbody>{rows.slice(0,5).map(row=>{const description=[row.title,row.detail,row.trailing].filter(Boolean).join(' · ');return <RecordRow key={row.id} onOpen={()=>onOpenRow(row.record)}><td><button type="button" title={description} aria-label={description} onClick={()=>onOpenRow(row.record)}>{row.title}</button></td><td><span className="glance-stage" data-stage={row.trailing}>{row.trailing||'—'}</span></td></RecordRow>})}</tbody></table>}{!rows.length&&<p className="glance-empty">{empty}</p>}</div>}
     {!!rows.length&&<button type="button" className="glance-all" onClick={onOpen}><span>{rows.length>5?`Showing 5 of ${rows.length}`:`${rows.length} ${rows.length===1?'record':'records'}`}</span><strong>View all</strong></button>}
   </section>;
 }

@@ -1,8 +1,9 @@
+import {serviceValues,isContainerService,serviceLabel} from './service-catalog.mjs';
 import {CUSTOMER_TYPES,customerType} from './customer-type.mjs';
 export const ROLES=['Admin','CRM Manager','CRM Executive','Sales Manager','Sales Executive'];
 export const STAGES=['New','Contacted','Qualified','Handed off','Lost'];
 export const FIELDS={customer:'Customer name',phone:'Phone',source:'Source'};
-export const CAPS={intake:'Capture / review enquiries',create:'Create leads',edit:'Edit open leads',handoff:'Hand off to Sales',quote:'Create / edit quotations',approve:'Approve discounts above 10%',assign:'Reassign owner',reopen:'Reopen handed-off leads',users:'Manage users / roles',archive:'Archive / restore'};
+export const CAPS={intake:'Capture / review enquiries',create:'Create leads',edit:'Edit open CRM leads',salesEdit:'Edit Sales lead details',handoff:'Hand off to Sales',quote:'Create / edit quotations',approve:'Approve discounts above 10%',assign:'Reassign owner',reopen:'Reopen handed-off leads',users:'Manage users / roles',archive:'Archive / restore'};
 // Keep stored audit history intact while using the current wording on screen.
 export const activityText=value=>String(value||'')
  .replaceAll('Quotation sent (simulated)','Quotation marked sent')
@@ -31,7 +32,7 @@ const rows=[
  ['Royal Orchid Banquets','Harsh Modi','Banquet venue',14000,'Preventive pest control','Phone enquiry',45000,'Lost','ce2','se2',-4]
 ];
 export function seed(){
- const permissions=Object.fromEntries(ROLES.map(role=>[role,Object.fromEntries(Object.keys(CAPS).map(cap=>[cap,({intake:['Admin','CRM Manager','CRM Executive'],create:['Admin','CRM Manager','CRM Executive'],edit:['Admin','CRM Manager','CRM Executive'],handoff:['Admin','CRM Manager','CRM Executive'],quote:['Sales Manager','Sales Executive'],approve:['Sales Manager'],assign:['Admin','CRM Manager','Sales Manager'],reopen:['Admin','CRM Manager'],users:['Admin'],archive:['Admin']}[cap]).includes(role)]))]));
+ const permissions=Object.fromEntries(ROLES.map(role=>[role,Object.fromEntries(Object.keys(CAPS).map(cap=>[cap,({intake:['Admin','CRM Manager','CRM Executive'],create:['Admin','CRM Manager','CRM Executive'],edit:['Admin','CRM Manager','CRM Executive'],salesEdit:['Sales Manager','Sales Executive'],handoff:['Admin','CRM Manager','CRM Executive'],quote:['Sales Manager','Sales Executive'],approve:['Sales Manager'],assign:['Admin','CRM Manager','Sales Manager'],reopen:['Admin','CRM Manager'],users:['Admin'],archive:['Admin']}[cap]).includes(role)]))]));
  const leads=rows.map((r,i)=>({id:`L${1001+i}`,customer:r[0],onBehalf:'Company',company:r[0],contact:r[1],phone:`98${(51002000+i*1037)}`,siteType:r[2],area:r[3],service:r[4],source:r[5],value:r[6],stage:r[7],owner:r[8],salesOwner:r[9],followUp:day(r[10]),team:r[8]==='ce3'?'South':'West',address:`${i+12}, ${i>11&&i<14?'Industrial Estate, Kochi':'GIDC Industrial Estate, Ahmedabad'}`,notes:`Site assessment requested by ${r[1]}. Coordinate treatment around operating hours.`,deleted:false,handedAt:r[7]==='Handed off'?`${day(-3)}T10:30:00+05:30`:null,visit:r[7]==='Handed off'?`${day(i%3)}T11:00`:null,lostReason:r[7]==='Lost'?(i===10?'Customer postponed shipment':'Contract awarded to incumbent'):'',quote:null}));
  leads[1].area=''; // A realistic enquiry awaiting site measurements.
  leads[3].quote={amount:96000,discount:15,status:'Pending approval',expiry:day(5),scope:'Quarterly preventive treatment across hospital service areas.'};
@@ -49,10 +50,12 @@ export const handoffFields=()=>FIELDS;
 export const missing=l=>Object.entries(handoffFields(l)).filter(([k])=>['area','quantity'].includes(k)?!(Number(l[k])>0):!String(l[k]||'').trim()).map(([,v])=>v);
 export const net=l=>l.quote?l.quote.amount*(1-l.quote.discount/100):0;
 export function reason(s,u,cap,l,action=''){
- if(!can(s,u,cap))return ({intake:'Only CRM staff or Admin can capture and review enquiries',approve:'Only Sales Manager can approve discounts above 10%',users:'Only Admin can manage users and permissions',reopen:'Only CRM Manager or Admin can reopen a handed-off lead',assign:'Only managers or Admin can reassign owners',quote:'Only Sales Executive or Sales Manager can create quotations',archive:'Only Admin can archive or restore records',create:'Only CRM roles or Admin can create leads',edit:'Only CRM roles or Admin can edit open leads',handoff:'Only CRM roles or Admin can hand off leads'}[cap])+' (current permissions).';
+ if(!can(s,u,cap))return ({intake:'Only CRM staff or Admin can capture and review enquiries',approve:'Only Sales Manager can approve discounts above 10%',users:'Only Admin can manage users and permissions',reopen:'Only CRM Manager or Admin can reopen a handed-off lead',assign:'Only managers or Admin can reassign owners',quote:'Only Sales Executive or Sales Manager can create quotations',archive:'Only Admin can archive or restore records',create:'Only CRM roles or Admin can create leads',edit:'Only CRM roles or Admin can edit open leads',salesEdit:'Only Sales staff can update handed-off lead details',handoff:'Only CRM roles or Admin can hand off leads'}[cap])+' (current permissions).';
  if(!l)return '';
  if(!visible(s,u,l))return 'This record is outside your assigned records or team.';
  if(l.deleted&&cap!=='archive')return 'Restore this archived record first.';
+ if(cap==='salesEdit'&&(!u.role.startsWith('Sales')||l.stage!=='Handed off'))return 'Sales can update only handed-off leads assigned to them or their team.';
+ if(cap==='salesEdit'&&l.quote?.status==='Accepted')return 'This lead is locked after customer acceptance. A CRM Manager or Admin must reopen it with a reason.';
  if(['edit','handoff'].includes(cap)&&l.stage==='Handed off')return 'Handed-off leads are locked. A CRM Manager or Admin must reopen them.';
  if(cap==='edit'&&!['New','Contacted'].includes(l.stage))return 'Qualified and lost leads are read-only. Reopen a handed-off lead through a manager.';
  if(cap==='handoff'&&l.stage==='Lost')return 'Lost leads cannot be handed off.';
@@ -64,39 +67,64 @@ export function reason(s,u,cap,l,action=''){
  if(cap==='reopen'&&l.stage!=='Handed off')return 'Only handed-off leads can be reopened.';
  return '';
 }
-const log=(s,u,action,l,detail='')=>s.audit.unshift({id:crypto.randomUUID(),at:new Date().toISOString(),actor:u.name,role:u.role,action,record:l?.customer||'Workspace',recordId:l?.id||null,team:l?.team||u.team,detail});
+const log=(s,u,action,l,detail='',metadata={})=>s.audit.unshift({id:crypto.randomUUID(),at:new Date().toISOString(),actor:u.name,role:u.role,action,record:l?.customer||'Workspace',recordId:l?.id||null,team:l?.team||u.team,detail,...metadata});
 export function apply(state,action,p={}){
  const s=structuredClone(state),u=current(s),l=s.leads.find(x=>x.id===p.id);const deny=msg=>{log(s,u,'Blocked: '+action,l,msg);return {state:s,error:msg}};
  if(action==='focus'){s.focusCase=p.caseId===MORBI_CASE?MORBI_CASE:null;return {state:s};}
  if(action.startsWith('enquiry'))return applyEnquiry(s,u,action,p);
  if(action==='switch'){const target=s.users.find(x=>x.id===p.userId&&x.active);if(!target)return deny('Select an active user.');s.active=target.id;if(s.guide.handed&&target.id===s.leads.find(x=>x.id===s.guide.id)?.salesOwner)s.guide.switched=true;return {state:s};}
- const cap=({create:'create',edit:'edit',qualify:'edit',handoff:'handoff',quote:'quote',approve:'approve',assign:'assign',reopen:'reopen',archive:'archive',permission:'users',user:'users',visit:'quote',send:'quote',accept:'quote',lost:'edit'}[action]);
+ const cap=({create:'create',edit:'edit',source:u.role.startsWith('Sales')?'salesEdit':'edit',salesEdit:'salesEdit',qualify:'edit',handoff:'handoff',quote:'quote',approve:'approve',assign:'assign',reopen:'reopen',archive:'archive',permission:'users',user:'users',visit:'quote',send:'quote',accept:'quote',lost:'edit'}[action]);
  if(!cap)return deny('Unknown action.');
  if(!['create','permission','user'].includes(action)&&!l)return deny('Record not found.');
  const blocked=reason(s,u,cap,l,action);if(blocked)return deny(blocked);
+ if(['create','edit','salesEdit'].includes(action)){
+  if(p.leadType!==undefined&&!String(p.leadType).trim())return deny('Select or enter a lead type.');
+  if(p.source!==undefined&&!String(p.source).trim())return deny('Select or enter a lead source.');
+ }
  if(action==='create'){
   if(!p.customer?.trim())return deny('Customer name is required.');
   if(p.onBehalf!==undefined&&!CUSTOMER_TYPES.includes(p.onBehalf))return deny('Select Individual or Company.');
-  const lead={id:crypto.randomUUID(),customer:p.customer.trim(),onBehalf:p.onBehalf||null,company:p.onBehalf==='Company'?p.customer.trim():'',contact:p.contact||'',phone:p.phone||'',siteType:p.siteType||'',area:p.area||'',service:p.service||'',source:p.source||'',value:Number(p.value)||0,address:p.address||'',notes:p.notes||'',followUp:p.followUp||day(),owner:u.id,salesOwner:'se',team:u.team,stage:'New',deleted:false,quote:null};s.leads.unshift(lead);s.guide={created:true,blocked:false,completed:false,handed:false,switched:false,id:lead.id};log(s,u,'Lead created',lead,`Estimated value ₹${lead.value}`);return {state:s,id:lead.id};
+  const lead={id:crypto.randomUUID(),customer:p.customer.trim(),onBehalf:p.onBehalf||null,company:p.onBehalf==='Company'?p.customer.trim():'',contact:p.contact||'',phone:p.phone||'',siteType:p.siteType||'',area:p.area||'',...serviceValues({},p),source:p.source?.trim()||'',leadType:p.leadType?.trim()||'',remarks:p.remarks?.trim()||'',value:Number(p.value)||0,address:p.address||'',notes:p.notes||'',followUp:p.followUp||day(),owner:u.id,salesOwner:'se',team:u.team,stage:'New',deleted:false,quote:null};s.leads.unshift(lead);s.guide={created:true,blocked:false,completed:false,handed:false,switched:false,id:lead.id};log(s,u,'Lead created',lead,`Estimated value ₹${lead.value}`);return {state:s,id:lead.id};
  }
  if(action==='permission'){if(!ROLES.includes(p.role)||!Object.hasOwn(CAPS,p.cap))return deny('Unknown permission.');s.permissions[p.role][p.cap]=!!p.enabled;log(s,u,'Permission changed',null,`${p.role}: ${CAPS[p.cap]} ${p.enabled?'enabled':'disabled'}`);}
  else if(action==='user'){const target=s.users.find(x=>x.id===p.userId);if(!target||!ROLES.includes(p.role))return deny('Choose a valid user and role.');if(target.role==='Admin'&&p.role!=='Admin'&&!s.users.some(x=>x.id!==target.id&&x.role==='Admin'&&x.active))return deny('Keep one active Admin in the workspace.');target.role=p.role;log(s,u,'User role changed',null,`${target.name}: ${p.role}`);}
- else if(action==='edit'){if(p.onBehalf!==undefined&&!CUSTOMER_TYPES.includes(p.onBehalf))return deny('Select Individual or Company.');if(p.stage!==undefined&&!['New','Contacted'].includes(p.stage))return deny('Use validated actions for qualification, handoff or loss.');if(!p.customer?.trim())return deny('Customer name is required.');for(const k of ['customer','contact','phone','email','siteType','area','quantity','service','source','value','address','notes','followUp','stage','onBehalf'])if(p[k]!==undefined)l[k]=p[k];l.value=Number(l.value)||0;if(l.onBehalf==='Company')l.company=l.customer;else if(l.onBehalf==='Individual')l.company='';if(l.id===s.guide.id&&!missing(l).length)s.guide.completed=true;log(s,u,'Lead updated',l,'Contact and site requirements saved.'+(p.onBehalf?' Customer type: '+p.onBehalf+'.':''));}
+ else if(action==='edit'){const before={source:l.source,leadType:l.leadType,remarks:l.remarks,service:l.service,serviceVariant:l.serviceVariant};if(p.onBehalf!==undefined&&!CUSTOMER_TYPES.includes(p.onBehalf))return deny('Select Individual or Company.');if(p.stage!==undefined&&!['New','Contacted'].includes(p.stage))return deny('Use validated actions for qualification, handoff or loss.');if(!p.customer?.trim())return deny('Customer name is required.');for(const k of ['customer','contact','phone','email','siteType','area','quantity','service','serviceVariant','source','leadType','remarks','value','address','notes','followUp','stage','onBehalf'])if(p[k]!==undefined)l[k]=['source','leadType','remarks'].includes(k)?String(p[k]).trim():p[k];Object.assign(l,serviceValues(before,p));l.value=Number(l.value)||0;if(l.onBehalf==='Company')l.company=l.customer;else if(l.onBehalf==='Individual')l.company='';if(l.id===s.guide.id&&!missing(l).length)s.guide.completed=true;const enquiry=s.enquiries.find(e=>e.id===l.enquiryId||e.leadId===l.id);if(enquiry){if(p.source!==undefined)enquiry.source=l.source;Object.assign(enquiry,serviceValues(l));}const changes=Object.keys(before).filter(key=>p[key]!==undefined&&String(before[key]??'')!==String(l[key]??'')).map(key=>`${key}: ${before[key]||'Not captured'} -> ${l[key]||'Cleared'}`);log(s,u,'Lead updated',l,'Contact and site requirements saved.'+(p.onBehalf?' Customer type: '+p.onBehalf+'.':'')+(changes.length?' '+changes.join('; '):''));}
+ else if(action==='salesEdit'){
+  if(!p.customer?.trim()||!p.phone?.trim())return deny('Customer name and mobile number are required.');
+  if(p.onBehalf!==undefined&&!CUSTOMER_TYPES.includes(p.onBehalf))return deny('Select Individual or Company.');
+  if(p.email&&!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(p.email))return deny('Enter a valid email address or leave it empty.');
+  if(p.pincode&&!/^\d{6}$/.test(p.pincode))return deny('Enter a six-digit pincode.');
+  if(p.quantity&&(!Number.isInteger(Number(p.quantity))||Number(p.quantity)<1))return deny('Enter a positive whole number of containers.');
+  if(p.area&&(!(Number(p.area)>0)||!Number.isFinite(Number(p.area))))return deny('Enter a positive site area.');
+  if(p.value&&(!(Number(p.value)>=0)||!Number.isFinite(Number(p.value))))return deny('Enter a valid estimated value.');
+  const fields=['customer','onBehalf','contact','phone','email','salutation','gender','address','locality','city','region','pincode','siteType','area','quantity','service','serviceVariant','value','notes','visitNotes','followUp','source','leadType','remarks'];
+  const before=Object.fromEntries(fields.map(key=>[key,l[key]??'']));
+  for(const key of fields)if(p[key]!==undefined)l[key]=String(p[key]).trim();
+  Object.assign(l,serviceValues(before,p));l.value=Number(l.value)||0;l.company=l.onBehalf==='Company'?l.customer:'';
+  const enquiry=s.enquiries.find(e=>e.id===l.enquiryId||e.leadId===l.id);
+  if(enquiry)Object.assign(enquiry,{person:l.contact||l.customer,onBehalf:l.onBehalf,company:l.company,phone:l.phone,email:l.email||'',address:l.address||'',source:l.source,...serviceValues(l)});
+  const changes=fields.filter(key=>String(before[key])!==String(l[key]??'')).map(key=>`${key}: ${before[key]||'Not captured'} → ${l[key]||'Cleared'}`);
+  log(s,u,'Sales lead details updated',l,changes.join('; ')||'No fields changed.');
+ }
+ else if(action==='source'){
+  const source=String(p.source||'').trim();if(!source)return deny('Select or enter a lead source.');
+  if(source!==l.source){const previous=l.source;l.source=source;const enquiry=s.enquiries.find(e=>e.id===l.enquiryId||e.leadId===l.id);if(enquiry)enquiry.source=source;log(s,u,'Lead source updated',l,`${previous||'Not captured'} -> ${source}`);}
+ }
  else if(action==='qualify'){if(missing(l).length)return deny('Complete required fields before qualification: '+missing(l).join(', '));l.stage='Qualified';log(s,u,'Lead qualified',l);}
- else if(action==='handoff'){const owner=s.users.find(x=>x.id===p.salesOwner&&x.active&&x.role==='Sales Executive'&&x.team===l.team);if(!owner)return deny('Assign an active Sales Executive in this lead’s team.');l.stage='Handed off';l.salesOwner=owner.id;l.handedAt=new Date().toISOString();if(l.id===s.guide.id)s.guide.handed=true;log(s,u,'Handed off to Sales',l,`Ownership transferred to ${owner.name}; CRM editing locked.`);}
+ else if(action==='handoff'){const owner=s.users.find(x=>x.id===p.salesOwner&&x.active&&x.role==='Sales Executive'&&x.team===l.team);if(!owner)return deny('Assign an active Sales Executive in this lead’s team.');l.stage='Handed off';l.salesOwner=owner.id;l.handedAt=new Date().toISOString();if(l.id===s.guide.id)s.guide.handed=true;log(s,u,'Handed off to Sales',l,`Ownership transferred to ${owner.name}; CRM editing locked.`,{assignment:{department:'Sales',fromId:l.owner,fromName:s.users.find(person=>person.id===l.owner)?.name||'Unassigned',toId:owner.id,toName:owner.name}});}
  else if(action==='reopen'){if(!p.reason?.trim())return deny('A written reason is required to reopen.');l.stage='Contacted';l.handedAt=null;l.quote=null;l.visit=null;for(const order of s.orders||[])if(order.leadId===l.id&&order.status!=='Withdrawn'){order.status='Withdrawn';order.withdrawalReason=p.reason;}l.orderId=null;log(s,u,'Lead reopened',l,p.reason+' Previous quotation and service order withdrawn; prior events retained in audit.');}
- else if(action==='assign'){if(!p.reason?.trim())return deny('A reassignment reason is required.');const owner=s.users.find(x=>x.id===p.owner&&x.active&&x.team===l.team&&(l.stage==='Handed off'?x.role.startsWith('Sales'):x.role.startsWith('CRM')));if(!owner)return deny('Select an owner in this record’s department and team.');l[l.stage==='Handed off'?'salesOwner':'owner']=owner.id;log(s,u,'Owner reassigned',l,`${owner.name}: ${p.reason}`);}
+ else if(action==='assign'){if(!p.reason?.trim())return deny('A reassignment reason is required.');const owner=s.users.find(x=>x.id===p.owner&&x.active&&x.team===l.team&&(l.stage==='Handed off'?x.role.startsWith('Sales'):x.role.startsWith('CRM')));if(!owner)return deny('Select an owner in this record’s department and team.');const key=l.stage==='Handed off'?'salesOwner':'owner',previous=s.users.find(person=>person.id===l[key]),department=key==='salesOwner'?'Sales':'CRM';if(owner.id===l[key])return deny('Choose a different owner.');l[key]=owner.id;log(s,u,'Owner reassigned',l,`${department}: ${previous?.name||'Unassigned'} -> ${owner.name}. Reason: ${p.reason.trim()}`,{assignment:{department,fromId:previous?.id||null,fromName:previous?.name||'Unassigned',toId:owner.id,toName:owner.name}});}
  else if(action==='archive'){if(!p.reason?.trim())return deny('Enter an archive or restore reason.');l.deleted=!l.deleted;log(s,u,l.deleted?'Lead archived':'Lead restored',l,p.reason);}
  else if(action==='lost'){if(!p.reason?.trim())return deny('Enter the lost reason.');l.stage='Lost';l.lostReason=p.reason;log(s,u,'Lead marked lost',l,p.reason);}
  else if(action==='visit'){if(!p.visit)return deny('Select a visit date and time.');l.visit=p.visit;l.visitNotes=p.notes||'';log(s,u,'Visit scheduled',l,p.visit);}
  else if(action==='quote'){const amount=Number(p.amount),discount=Number(p.discount);if(!(amount>0)||!Number.isFinite(amount)||!Number.isFinite(discount)||discount<0||discount>100||!p.scope?.trim()||!p.expiry||p.expiry<day())return deny('Enter amount, scope, discount from 0–100%, and a valid future expiry date.');if(p.quantity!==undefined&&p.quantity!==''&&(!Number.isInteger(Number(p.quantity))||Number(p.quantity)<1))return deny('Enter a positive whole number of containers.');
-  if(p.service!==undefined){l.service=String(p.service).trim();if(l.siteType==='Container'&&!l.service.toLowerCase().includes('container')){l.siteType='Other';l.quantity='';}}if(p.address!==undefined)l.address=String(p.address).trim();if(p.quantity!==undefined&&p.quantity!==''){l.quantity=Number(p.quantity);l.siteType='Container';}
+  if(p.service!==undefined||p.serviceVariant!==undefined){Object.assign(l,serviceValues(l,p));if(l.siteType==='Container'&&!isContainerService(l)){l.siteType='Other';l.quantity='';}const enquiry=s.enquiries.find(e=>e.id===l.enquiryId||e.leadId===l.id);if(enquiry)Object.assign(enquiry,serviceValues(l));}if(p.address!==undefined)l.address=String(p.address).trim();if(p.quantity!==undefined&&p.quantity!==''){l.quantity=Number(p.quantity);l.siteType='Container';}
   l.quote={amount,discount,scope:p.scope,expiry:p.expiry,status:discount>10?'Pending approval':'Draft'};log(s,u,'Quotation saved',l,`₹${net(l).toLocaleString('en-IN')} after ${discount}% discount; ${l.quote.status}`);}
  else if(action==='approve'){l.quote.status='Draft';l.quote.approvedBy=u.name;log(s,u,'Discount approved',l,`${l.quote.discount}% approved by ${u.name}`);}
  else if(action==='send'){if(l.quote?.status!=='Draft')return deny('Only a draft with all required approvals can be sent.');l.quote.status='Awaiting customer';log(s,u,'Quotation marked sent',l);}
  else if(action==='accept'){
   l.quote.status='Accepted';l.quote.acceptedAt=new Date().toISOString();log(s,u,'Customer approval recorded',l);
-  s.orders??=[];const order={id:crypto.randomUUID(),number:`SO-${String(s.orders.length+1).padStart(4,'0')}`,leadId:l.id,enquiryId:l.enquiryId||null,caseId:l.caseId||null,customer:l.customer,onBehalf:l.onBehalf||null,company:l.company||'',contact:l.contact,phone:l.phone,email:l.email||'',address:l.address,service:l.service,quantity:Number(l.quantity)||null,unit:l.siteType==='Container'?'containers':'site',value:net(l),scope:l.quote.scope,team:l.team,salesOwner:l.salesOwner,createdAt:new Date().toISOString(),status:'Awaiting Operations'};s.orders.push(order);l.orderId=order.id;log(s,u,'Service order transferred to Operations',l,`${order.number} · ${order.quantity?`${order.quantity} ${order.unit}`:order.service} · ${order.address}`);
+  s.orders??=[];const order={id:crypto.randomUUID(),number:`SO-${String(s.orders.length+1).padStart(4,'0')}`,leadId:l.id,enquiryId:l.enquiryId||null,caseId:l.caseId||null,customer:l.customer,onBehalf:l.onBehalf||null,company:l.company||'',contact:l.contact,phone:l.phone,email:l.email||'',address:l.address,...serviceValues(l),quantity:Number(l.quantity)||null,unit:isContainerService(l)||l.siteType==='Container'?'containers':'site',value:net(l),scope:l.quote.scope,team:l.team,salesOwner:l.salesOwner,createdAt:new Date().toISOString(),status:'Awaiting Operations'};s.orders.push(order);l.orderId=order.id;log(s,u,'Service order transferred to Operations',l,`${order.number} · ${order.quantity?`${order.quantity} ${order.unit}`:order.service} · ${order.address}`);
  }
  return {state:s,id:l?.id};
 }
@@ -114,7 +142,7 @@ export function migrateWorkspace(value){
  const state=structuredClone(value);
  state.enquiries??=initialEnquiries();state.orders??=[];
  state.focusCase=null;
- for(const role of ROLES){state.permissions[role]??={};state.permissions[role].intake??=['Admin','CRM Manager','CRM Executive'].includes(role);}
+ for(const role of ROLES){state.permissions[role]??={};state.permissions[role].intake??=['Admin','CRM Manager','CRM Executive'].includes(role);state.permissions[role].salesEdit??=['Sales Manager','Sales Executive'].includes(role);}
  // Recover the explicit choice from linked intake records and known original seed records.
  // Unlinked custom records remain unrecorded rather than guessing from their names.
  for(const lead of state.leads){
@@ -144,10 +172,11 @@ function applyEnquiry(s,u,action,p){
   if(p.onBehalf==='Company'&&!p.company?.trim())return deny('Enter the company this person represents.');
   if(p.email&&!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(p.email))return deny('Enter a valid email address or leave it empty.');
   const values=Object.fromEntries(['person','phone','email','address','source','message','onBehalf','company'].map(key=>[key,String(p[key]||'').trim()]));
+  Object.assign(values,serviceValues(e,p));
   if(values.onBehalf!=='Company'){values.onBehalf='Individual';values.company='';}
   if(!values.source)return deny('Select where the enquiry came from.');
   if(!e){e={id:crypto.randomUUID(),caseId:null,owner:u.id,team:u.team,capturedBy:u.id,receivedAt:new Date().toISOString(),status:'New',temperature:'Warm',followUp:day(),reviews:[],leadId:null};s.enquiries.unshift(e);s.focusCase=null;}
-  Object.assign(e,values);log(s,u,action==='enquiryCreate'?'Enquiry captured':'Enquiry updated',label(),`${e.source} · ${e.onBehalf==='Company'?e.company:'Individual'}`);
+  const previousService=serviceLabel(e||{});Object.assign(e,values);log(s,u,action==='enquiryCreate'?'Enquiry captured':'Enquiry updated',label(),`${e.source} · ${e.onBehalf==='Company'?e.company:'Individual'}${serviceLabel(e)!==previousService?'; Service: '+(previousService||'Not captured')+' -> '+(serviceLabel(e)||'Cleared'):''}`);
  }else if(action==='enquiryReview'){
   if(!['Send to Sales','Create lead','Follow up','Not a lead','Close enquiry'].includes(p.outcome))return deny('Choose how this enquiry should proceed.');
   if(['Not a lead','Close enquiry'].includes(p.outcome)&&!p.reason?.trim())return deny('A reason is required to close an enquiry.');
@@ -162,9 +191,9 @@ function applyEnquiry(s,u,action,p){
   e.temperature=temperature;e.lastReviewedAt=new Date().toISOString();
   e.reviews.unshift({at:e.lastReviewedAt,actor:u.name,outcome:p.outcome,temperature,note:p.reason||'',followUp:p.outcome==='Follow up'?p.followUp:null});
   if(['Create lead','Send to Sales'].includes(p.outcome)){
-   const lead={id:crypto.randomUUID(),enquiryId:e.id,caseId:e.caseId,customer:e.onBehalf==='Company'?e.company:e.person,onBehalf:e.onBehalf,company:e.onBehalf==='Company'?e.company:'',contact:e.person,phone:e.phone,email:e.email,address:e.address,source:e.source,notes:e.message,owner:e.owner,team:e.team,salesOwner:s.users.find(x=>x.active&&x.role==='Sales Executive'&&x.team===e.team)?.id||'',stage:'New',siteType:'',area:'',quantity:'',service:'',value:0,temperature,followUp:day(),deleted:false,createdAt:new Date().toISOString(),quote:null};
+   const lead={id:crypto.randomUUID(),enquiryId:e.id,caseId:e.caseId,customer:e.onBehalf==='Company'?e.company:e.person,onBehalf:e.onBehalf,company:e.onBehalf==='Company'?e.company:'',contact:e.person,phone:e.phone,email:e.email,address:e.address,source:e.source,notes:e.message,owner:e.owner,team:e.team,salesOwner:s.users.find(x=>x.active&&x.role==='Sales Executive'&&x.team===e.team)?.id||'',stage:'New',siteType:'',area:'',quantity:'',...serviceValues(e),value:0,temperature,followUp:day(),deleted:false,createdAt:new Date().toISOString(),quote:null};
    if(direct){lead.stage='Handed off';lead.salesOwner=salesperson.id;lead.handedAt=new Date().toISOString();}
-   s.leads.unshift(lead);e.leadId=lead.id;e.status='Converted';e.followUp=null;log(s,u,'Enquiry converted to lead',label(),`${temperature} interest · ${lead.customer}`);log(s,u,'Lead created from enquiry',lead,`Original contact and source retained from ${e.id}.`);if(direct)log(s,u,'Handed off to Sales',lead,`Confirmed by ${u.name}; assigned directly to ${salesperson.name}. CRM editing locked.`);return {state:s,id:lead.id,enquiryId:e.id};
+   s.leads.unshift(lead);e.leadId=lead.id;e.status='Converted';e.followUp=null;log(s,u,'Enquiry converted to lead',label(),`${temperature} interest · ${lead.customer}`);log(s,u,'Lead created from enquiry',lead,`Original contact and source retained from ${e.id}.`);if(direct)log(s,u,'Handed off to Sales',lead,`Confirmed by ${u.name}; assigned directly to ${salesperson.name}. CRM editing locked.`,{assignment:{department:'Sales',fromId:lead.owner,fromName:s.users.find(person=>person.id===lead.owner)?.name||'Unassigned',toId:salesperson.id,toName:salesperson.name}});return {state:s,id:lead.id,enquiryId:e.id};
   }
   if(p.outcome==='Follow up'){e.status='Follow-up';e.followUp=p.followUp;e.closedReason=null;log(s,u,'Enquiry follow-up scheduled',label(),`${temperature} interest · ${p.followUp} · ${p.reason||'Requirement still being discussed.'}`);}
   else {e.status='Closed';e.followUp=null;e.closedReason=p.reason;e.closedAs=p.outcome;log(s,u,p.outcome==='Not a lead'?'Closed as not a lead':'Enquiry closed',label(),p.reason);}

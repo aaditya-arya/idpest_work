@@ -5,6 +5,7 @@ import {recordActions} from './record-actions.mjs';
 import {seed, apply, current, isBusinessActivity, visible, visibleEnquiry, day, migrateWorkspace} from './workspace-model.mjs';
 import {navigationFor} from './workspace-navigation.mjs';
 import {crmOverview} from './crm-overview.mjs';
+import {filterRecords,recordStatus} from './record-filters.mjs';
 import {roleWork} from './role-work.mjs';
 import {customerType,customerTypeCounts,filterCustomerType} from './customer-type.mjs';
 
@@ -52,7 +53,7 @@ test('record options match the current role, record ownership and stage', () => 
   const state = seed(), handed = state.leads.find(lead => lead.id === 'L1004');
   state.active = 'se';
   let options = recordActions(state, current(state), handed);
-  assert.deepEqual(options.primary.map(item => item.id), ['quote']);
+  assert.deepEqual(options.primary.map(item => item.id), ['salesEdit','quote']);
   assert.deepEqual(options.secondary.map(item => item.id), ['visit']);
   state.active = 'ce';
   assert.deepEqual(recordActions(state, current(state), handed), {primary: [], secondary: []});
@@ -71,7 +72,7 @@ test('record options match the current role, record ownership and stage', () => 
 test('record options respect edited capabilities, quotation locks and team boundaries', () => {
   const state = seed(); state.active = 'se';
   const awaiting = state.leads.find(lead => lead.id === 'L1005');
-  assert.equal(recordActions(state, current(state), awaiting).primary.length, 0);
+  assert.deepEqual(recordActions(state, current(state), awaiting).primary.map(item=>item.id), ['salesEdit']);
   assert.deepEqual(recordActions(state, current(state), state.leads.find(lead => lead.id === 'L1013')), {primary: [], secondary: []});
   state.permissions['Sales Executive'].quote = false;
   assert.equal(recordActions(state, current(state), awaiting).secondary.length, 0);
@@ -84,10 +85,10 @@ test('role switching adds no activity, and historical viewing events are hidden 
   assert.equal(isBusinessActivity({action: 'Viewing role switched'}), false);
   assert.equal(isBusinessActivity({action: 'Handed off to Sales'}), true);
   assert.equal(isBusinessActivity({action: 'Permission changed'}), true);
-  assert.equal(navigationFor(result.state, current(result.state))[0][1], 'Master');
+  assert.equal(navigationFor(result.state, current(result.state))[0][1], 'Overview');
 });
 
-test('Admin has separate Master and CRM destinations while other roles retain their scoped navigation', () => {
+test('Admin has separate Overview and CRM destinations while other roles retain their scoped navigation', () => {
   const state = seed();
   for (const user of state.users) {
     const pages = navigationFor(state, user).map(([page]) => page);
@@ -95,10 +96,11 @@ test('Admin has separate Master and CRM destinations while other roles retain th
     assert.equal(pages.includes('Team & access'), user.role === 'Admin');
     assert.equal(pages.includes('Approvals'), user.role === 'Sales Manager');
     assert.equal(new Set(pages).size, pages.length);
+    assert.deepEqual(navigationFor(state,user)[0], ['Overview','Overview']);
     assert.ok(navigationFor(state,user).every(([,label]) => !/^My\b/.test(label)));
   }
   const admin = state.users.find(user => user.role === 'Admin');
-  assert.deepEqual(navigationFor(state, admin).slice(0,2), [['Overview','Master'],['CRM','CRM']]);
+  assert.deepEqual(navigationFor(state, admin).slice(0,2), [['Overview','Overview'],['CRM','CRM']]);
   state.permissions['CRM Manager'].users = true;
   assert.ok(navigationFor(state, state.users.find(user => user.id === 'cm')).some(([page]) => page === 'Team & access'));
 });
@@ -251,4 +253,23 @@ test('CRM edits can correct customer type while preserving handoff locks and an 
   const handed=result.state.leads.find(record=>record.stage==='Handed off');
   assert.match(apply(result.state,'edit',{id:handed.id,customer:'Changed',onBehalf:'Individual'}).error,/locked/);
   assert.equal(original.leads[0].onBehalf,'Company');
+});
+
+
+test('record table filters combine Sales status, customer type, search and visit date within scoped rows',()=>{
+ const options={role:'Sales Executive',context:'leads'},today='2026-12-05';
+ const records=[{id:'a',customer:'Patel Agro',onBehalf:'Company',contact:'Hitesh',phone:'9825116042',city:'Morbi',stage:'Handed off',salesOwner:'se',visit:today+'T11:00',quote:{status:'Draft'}},{id:'b',customer:'Meera Patel',onBehalf:'Individual',phone:'9900000042',stage:'Handed off',salesOwner:'se',visit:'2026-12-06T10:00',quote:null},{id:'c',customer:'Archived exporter',onBehalf:'Company',stage:'Handed off',salesOwner:'se',deleted:true,quote:{status:'Draft'}}];
+ const original=structuredClone(records);
+ assert.deepEqual(filterRecords(records,{today,status:'Draft',query:'9825',type:'Company',date:'Today'},options).map(record=>record.id),['a']);
+ assert.deepEqual(filterRecords(records,{today,status:'Needs quotation',type:'Individual',date:'Next 7 days'},options).map(record=>record.id),['b']);
+ assert.deepEqual(filterRecords(records,{today,query:'morbi',owner:'se'},options).map(record=>record.id),['a']);
+ assert.deepEqual(filterRecords(records,{today,status:'Archived'},options).map(record=>record.id),['c']);
+ assert.deepEqual(filterRecords(records,{today,status:'Pending approval'},options),[]);assert.deepEqual(records,original);
+ assert.equal(recordStatus(records[0],options),'Draft');assert.equal(recordStatus(records[0],{role:'CRM Executive',context:'leads'}),'Handed off');
+});
+
+test('enquiry filters combine source and follow-up date and do not substitute quotation status',()=>{
+ const rows=[{id:'a',kind:'enquiry',person:'Hitesh',source:'Phone call',status:'Follow-up',owner:'ce',followUp:'2026-12-04'},{id:'b',kind:'enquiry',person:'Jignesh',source:'Website',status:'New',owner:'ce2',followUp:'2026-12-05'}];
+ assert.deepEqual(filterRecords(rows,{today:'2026-12-05',source:'Phone call',date:'Overdue',owner:'ce'},{role:'CRM Manager',context:'enquiries'}).map(record=>record.id),['a']);
+ assert.deepEqual(filterRecords(rows,{today:'2026-12-05',date:'Today'},{role:'CRM Manager',context:'enquiries'}).map(record=>record.id),['b']);
 });

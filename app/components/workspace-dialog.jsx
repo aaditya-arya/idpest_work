@@ -1,6 +1,8 @@
 'use client';
 import React, {useEffect, useLayoutEffect, useRef, useState} from 'react';
-import {X} from 'lucide-react';
+import {X,PanelRight} from 'lucide-react';
+import {transitionWorkspace} from '../workspace-motion.mjs';
+import {createPortal} from 'react-dom';
 
 // Compare actual form values: opening a form, or restoring its original values,
 // must not cause an unsaved-change warning. Hidden conditional fields are included
@@ -9,7 +11,7 @@ export function formSnapshot(root) {
   return JSON.stringify([...root.querySelectorAll('form')].map(form => [...new FormData(form)].map(([key, value]) => [key, String(value)]).sort(([a], [b]) => a.localeCompare(b))));
 }
 
-export default function WorkspaceDialog({title, wide, error, onClose, children}) {
+export default function WorkspaceDialog({title,subtitle='Record workspace',wide,error,onClose,children,variant='drawer'}) {
   const box = useRef(null), original = useRef(null), keepEditing = useRef(null), pending = useRef(null);
   const [confirm, setConfirm] = useState(false);
   const confirmRef = useRef(false);
@@ -19,14 +21,16 @@ export default function WorkspaceDialog({title, wide, error, onClose, children})
   function requestLeave(action = onClose) {
     if (confirmRef.current) return;
     if (formSnapshot(box.current) !== original.current) {pending.current = action; setConfirm(true);}
-    else action();
+    else transitionWorkspace(action,{kind:'drawer',direction:'back'});
   }
   const closeRef = useRef(null);
   closeRef.current = () => requestLeave();
   useEffect(() => {
     const prior = document.activeElement;
     const background = document.querySelector('.app');
-    const priorInert = background?.inert, priorOverflow = document.body.style.overflow;
+    const priorInert = background?.inert, priorOverflow = document.body.style.overflow, priorPadding=document.body.style.paddingRight;
+    const scrollbar=window.innerWidth-document.documentElement.clientWidth;
+    if(scrollbar>0)document.body.style.paddingRight=`${scrollbar}px`;
     if (background) background.inert = true;
     document.body.style.overflow = 'hidden';
     const controls = () => [...box.current.querySelectorAll('button:not(:disabled),input:not(:disabled),select:not(:disabled),textarea:not(:disabled),summary,[tabindex="0"]')].filter(element => element.getClientRects().length);
@@ -43,7 +47,9 @@ export default function WorkspaceDialog({title, wide, error, onClose, children})
       document.removeEventListener('keydown', keyboard);
       if (background) background.inert = priorInert;
       document.body.style.overflow = priorOverflow;
-      if (prior?.isConnected) prior.focus();
+      document.body.style.paddingRight=priorPadding;
+      if(prior?.isConnected&&prior!==document.body)prior.focus({preventScroll:true});
+      else document.querySelector('.app .role-rail [aria-current="page"]')?.focus({preventScroll:true});
     };
   }, []);
   const editedFocus = useRef(null);
@@ -52,14 +58,15 @@ export default function WorkspaceDialog({title, wide, error, onClose, children})
     else if (editedFocus.current?.isConnected) editedFocus.current.focus();
   }, [confirm]);
 
-  return <div className="overlay" onClick={() => requestLeave()}>
-    <section ref={box} tabIndex={-1} className={`dialog${wide ? ' wide' : ''}`} role="dialog" aria-modal="true" aria-label={confirm ? 'Discard unsaved changes?' : title} onClick={event => event.stopPropagation()}>
+  const content=<div className={`overlay ${variant==='drawer'?'drawer-overlay':'confirmation-overlay'}`} onClick={() => requestLeave()}>
+    <section ref={box} tabIndex={-1} className={`dialog ${variant==='drawer'?'record-drawer':'confirmation-dialog'}${wide ? ' wide' : ''}`} role="dialog" aria-modal="true" aria-label={confirm ? 'Discard unsaved changes?' : title} onClick={event => event.stopPropagation()}>
       <div className="dialog-content" hidden={confirm}>
-        <div className="panelhead"><h2>{title}</h2><button className="icon" aria-label="Close dialog" onClick={() => requestLeave()}><X/></button></div>
-        {error && <div role="alert" className="error">{error}</div>}
-        {children({onCancel: () => requestLeave(), onLeave: requestLeave})}
+        <div className="panelhead drawer-heading"><div><span className="drawer-context"><PanelRight size={15}/>{subtitle}</span><h2>{title}</h2></div><button className="icon" aria-label="Close dialog" onClick={() => requestLeave()}><X/></button></div>
+        <div className="drawer-scroll">{error && <div role="alert" className="error">{error}</div>}
+        {children({onCancel: () => requestLeave(), onLeave: requestLeave})}</div>
       </div>
-      {confirm && <div className="unsaved-confirm" role="alertdialog" aria-modal="true" aria-labelledby="unsaved-title" aria-describedby="unsaved-message"><h2 id="unsaved-title">Discard unsaved changes?</h2><p id="unsaved-message">You have edited this form. Keep editing, or discard your changes and close it.</p><div className="actions"><button ref={keepEditing} className="primary" onClick={() => setConfirm(false)}>Keep editing</button><button onClick={() => {const action = pending.current; setConfirm(false); action?.();}}>Discard changes</button></div></div>}
+      {confirm && <div className="unsaved-confirm" role="alertdialog" aria-modal="true" aria-labelledby="unsaved-title" aria-describedby="unsaved-message"><h2 id="unsaved-title">Discard unsaved changes?</h2><p id="unsaved-message">You have edited this form. Keep editing, or discard your changes and close it.</p><div className="actions"><button ref={keepEditing} className="primary" onClick={() => setConfirm(false)}>Keep editing</button><button onClick={() => {const action = pending.current; setConfirm(false); if(action)transitionWorkspace(action,{kind:'drawer',direction:'back'});}}>Discard changes</button></div></div>}
     </section>
   </div>;
+  return typeof document==='undefined'?content:createPortal(content,document.body);
 }

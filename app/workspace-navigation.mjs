@@ -5,18 +5,17 @@ export const VIEWING_ROLES = ['Admin', 'Sales Manager', 'Sales Executive', 'CRM 
 export function navigationFor(state, user) {
   const intake = can(state, user, 'intake');
   const sales = user.role.startsWith('Sales');
-  const entries = [];
+  const entries = [['Overview', 'Overview']];
   const add = (page, label) => entries.push([page, label]);
   if (user.role === 'CRM Executive') {
     if (intake) add('Enquiries', 'Enquiries');
-    add('Leads', 'Leads'); add('Overview', 'Follow-ups');
+    add('Leads', 'Leads');
   } else if (user.role === 'Sales Executive') {
-    add('Leads', 'Opportunities'); add('Quotations', 'Quotations'); add('Overview', 'Work overview');
+    add('Leads', 'Leads'); add('Quotations', 'Quotations');
   } else {
-    add('Overview', user.role === 'Admin' ? 'Master' : sales ? 'Sales performance' : 'CRM performance');
     if (user.role === 'Admin') add('CRM', 'CRM');
     if (intake) add('Enquiries', user.role === 'Admin' ? 'Enquiries' : 'Team enquiries');
-    add('Leads', user.role === 'Admin' ? 'All leads' : sales ? 'Team opportunities' : 'Team leads');
+    add('Leads', user.role === 'Admin' ? 'All leads' : 'Team leads');
     if (sales) add('Quotations', 'Team quotations');
   }
   if (!sales && can(state, user, 'quote')) add('Quotations', 'Quotations');
@@ -25,4 +24,9 @@ export function navigationFor(state, user) {
   if (can(state, user, 'users')) add('Team & access', 'Team & access');
   return entries;
 }
-export const startPage = (state, user) => navigationFor(state, user)[0][0];
+// Executives still start with their working queue; Overview is a separate destination.
+export function startPage(state, user) {
+  const pages = navigationFor(state, user).map(([page]) => page);
+  if (user.role === 'CRM Executive') return pages.includes('Enquiries') ? 'Enquiries' : 'Leads';
+  return user.role === 'Sales Executive' ? 'Leads' : 'Overview';
+}

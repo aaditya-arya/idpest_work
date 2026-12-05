@@ -1,3 +1,5 @@
+import {leadOwnership} from './lead-ownership.mjs';
+import {LEAD_SOURCES} from './lead-classification.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {seed,current,visible,reason,apply,checkHandoff,missing,MORBI_CASE,migrateWorkspace,visibleEnquiry,day} from './workspace-model.mjs';
@@ -152,3 +154,163 @@ test('role navigation starts with the role’s main task and has no Journey scre
  state.permissions['CRM Executive'].intake=false;assert.equal(startPage(state,state.users.find(user=>user.id==='ce')),'Leads');
 });
 
+
+
+test('Sales visit editing updates assigned lead and linked intake with audit while preserving quotation and ownership',()=>{
+ let state=seed();const enquiryId=state.enquiries[0].id;
+ let result=apply(state,'enquiryReview',{id:enquiryId,outcome:'Send to Sales',salesOwner:'se'});state=result.state;const id=result.id;
+ state.active='se';state=apply(state,'quote',{id,amount:25000,discount:0,expiry:day(7),scope:'Original container assessment'}).state;
+ const before=structuredClone(state),lead=state.leads.find(record=>record.id===id);
+ result=apply(state,'salesEdit',{id,customer:'Patel Agro Exports',onBehalf:'Company',contact:'Hitesh Patel',phone:'9825116000',email:'hitesh@patelagro.example',salutation:'Mr',gender:'Male',address:'Plot 18, export packing yard',locality:'GIDC',city:'Morbi',region:'Gujarat',pincode:'363641',siteType:'Container',quantity:'20',area:'2500',service:'Container fumigation',value:'30000',visitNotes:'Confirmed access and dispatch timing.',stage:'New',salesOwner:'se2',source:'TRADE INDIA',quote:{amount:1}});
+ assert.equal(result.error,undefined);const updated=result.state.leads.find(record=>record.id===id),enquiry=result.state.enquiries.find(record=>record.id===enquiryId);
+ assert.equal(updated.city,'Morbi');assert.equal(updated.pincode,'363641');assert.equal(updated.quantity,'20');assert.equal(updated.phone,'9825116000');assert.equal(updated.salutation,'Mr');
+ assert.equal(enquiry.phone,updated.phone);assert.equal(enquiry.address,updated.address);assert.equal(enquiry.status,'Converted');
+ assert.equal(updated.stage,'Handed off');assert.equal(updated.salesOwner,'se');assert.equal(updated.source,'TRADE INDIA');assert.equal(enquiry.source,updated.source);assert.deepEqual(updated.quote,lead.quote);assert.deepEqual(state,before);
+ assert.equal(result.state.audit[0].action,'Sales lead details updated');assert.match(result.state.audit[0].detail,/city: Not captured/);assert.match(result.state.audit[0].detail,/9825116042/);
+ assert.equal(visible(result.state,result.state.users.find(user=>user.id==='ce'),updated),true);
+ assert.match(reason(result.state,result.state.users.find(user=>user.id==='ce'),'edit',updated),/locked/);
+});
+
+test('Sales edits enforce scope, capability, field validation, archive and accepted order locks',()=>{
+ const state=seed();state.active='se';const id='L1004',values={id,customer:'Sanjivani Hospital',phone:'9851005111'};
+ assert.equal(apply(state,'salesEdit',values).error,undefined);
+ assert.match(apply(state,'salesEdit',{...values,id:'L1007'}).error,/outside/);
+ for(const invalid of [{email:'invalid'},{pincode:'123'},{quantity:'-1'},{area:'-2'},{value:'Infinity'}])assert.ok(apply(state,'salesEdit',{...values,...invalid}).error);
+ state.permissions['Sales Executive'].salesEdit=false;assert.match(apply(state,'salesEdit',values).error,/Sales staff/);state.permissions['Sales Executive'].salesEdit=true;
+ state.leads.find(record=>record.id===id).deleted=true;assert.match(apply(state,'salesEdit',values).error,/Restore/);state.leads.find(record=>record.id===id).deleted=false;
+ state.active='sm';assert.equal(apply(state,'salesEdit',{...values,id:'L1007'}).error,undefined);assert.match(apply(state,'salesEdit',{...values,id:'L1013'}).error,/outside/);
+ state.active='se';state.leads.find(record=>record.id===id).quote.status='Accepted';const original=structuredClone(state.leads.find(record=>record.id===id));
+ assert.match(apply(state,'salesEdit',values).error,/locked after customer acceptance/);assert.deepEqual(state.leads.find(record=>record.id===id),original);
+});
+
+test('saved workspaces gain Sales editing without resetting an explicit permission decision',()=>{
+ const old=seed();for(const role of Object.keys(old.permissions))delete old.permissions[role].salesEdit;
+ old.permissions['CRM Executive'].create=false;
+ const migrated=migrateWorkspace(old);assert.equal(migrated.permissions['Sales Executive'].salesEdit,true);assert.equal(migrated.permissions['Sales Manager'].salesEdit,true);assert.equal(migrated.permissions['CRM Executive'].salesEdit,false);assert.equal(migrated.permissions['CRM Executive'].create,false);
+ migrated.permissions['Sales Executive'].salesEdit=false;assert.equal(migrateWorkspace(migrated).permissions['Sales Executive'].salesEdit,false);
+});
+
+
+test('CRM and Sales can save editable lead source/type and optional remarks without triggering workflow actions',()=>{
+ let state=seed();
+ let result=apply(state,'create',{customer:'Morbi Export Packing',phone:'9825116055',source:'GOOGLE',leadType:'OPPORTUNITY'});assert.equal(result.error,undefined);state=result.state;const id=result.id;
+ assert.equal(state.leads[0].leadType,'OPPORTUNITY');assert.equal(state.leads[0].remarks,'');
+ result=apply(state,'edit',{id,customer:'Morbi Export Packing',source:'JUSTDIAL',leadType:'QUOTATION',remarks:'Call before visiting the packing yard.'});assert.equal(result.error,undefined);state=result.state;
+ let lead=state.leads.find(record=>record.id===id);assert.equal(lead.source,'JUSTDIAL');assert.equal(lead.leadType,'QUOTATION');assert.equal(lead.stage,'New');assert.equal(lead.quote,null);assert.match(state.audit[0].detail,/GOOGLE -> JUSTDIAL/);
+ state=apply(state,'handoff',{id,salesOwner:'se'}).state;state.active='se';
+ result=apply(state,'salesEdit',{id,customer:lead.customer,phone:lead.phone,source:'FRIEND',leadType:'SURVEY',remarks:'Site survey requested for Monday.'});assert.equal(result.error,undefined);state=result.state;lead=state.leads.find(record=>record.id===id);
+ assert.equal(lead.source,'FRIEND');assert.equal(lead.leadType,'SURVEY');assert.equal(lead.remarks,'Site survey requested for Monday.');assert.equal(lead.stage,'Handed off');assert.equal(lead.quote,null);assert.equal(state.orders.length,0);assert.match(state.audit[0].detail,/leadType:/);
+ result=apply(state,'salesEdit',{id,customer:lead.customer,phone:lead.phone,source:'Exhibition referral',leadType:'Renewal',remarks:''});assert.equal(result.error,undefined);lead=result.state.leads.find(record=>record.id===id);assert.equal(lead.source,'Exhibition referral');assert.equal(lead.leadType,'Renewal');assert.equal(lead.remarks,'');
+ assert.match(apply(state,'salesEdit',{id,customer:lead.customer,phone:lead.phone,leadType:''}).error,/lead type/);
+ assert.match(apply(state,'salesEdit',{id,customer:lead.customer,phone:lead.phone,source:'  '}).error,/lead source/);
+ state.active='ce';assert.match(apply(state,'edit',{id,customer:lead.customer,source:'WALK IN',leadType:'ENQUIRY'}).error,/locked/);
+ const saved=migrateWorkspace(result.state);assert.equal(saved.leads.find(record=>record.id===id).leadType,'Renewal');
+});
+
+
+test('service catalogue is carried from CRM intake into the Sales lead without inferring quantity',()=>{
+ const services={
+  'GPC (General Pest Control)':[''], 'Termite Control':[''],
+  'Cockroach Treatment':[''], 'Mosquito Treatment':[''],
+  Fumigation:['20 Feet','40 Feet','Stack','Pallet Fum','Box Fum'],
+  Palletization:['Pallet','Box'], 'Lashing Choking':['Lashing','Choking'],
+ };
+ for(const [service,variants] of Object.entries(services))for(const serviceVariant of variants){
+  let s=seed();s.active='ce';
+  let result=apply(s,'enquiryCreate',{person:'Harsh Patel',phone:'9876543210',source:'Phone call',onBehalf:'Individual',service,serviceVariant});
+  assert.equal(result.error,undefined);const enquiryId=result.id;s=result.state;
+  result=apply(s,'enquiryReview',{id:enquiryId,outcome:'Send to Sales',salesOwner:'se'});
+  assert.equal(result.error,undefined);const lead=result.state.leads.find(l=>l.id===result.id);
+  assert.equal(lead.service,service);assert.equal(lead.serviceVariant,serviceVariant);
+  assert.equal(lead.quantity,'');assert.equal(lead.stage,'Handed off');
+  assert.equal(visible(result.state,result.state.users.find(u=>u.id==='se'),lead),true);
+ }
+});
+
+test('CRM and Sales service edits persist, clear stale subtypes, and retain the handoff lock',()=>{
+ let s=seed();s.active='ce';
+ let result=apply(s,'enquiryCreate',{person:'Harsh Patel',phone:'9876543210',source:'Phone call',service:'Fumigation',serviceVariant:'20 Feet'});
+ const enquiryId=result.id;s=result.state;
+ result=apply(s,'enquiryEdit',{id:enquiryId,person:'Harsh Patel',phone:'9876543210',source:'Phone call',service:'Palletization',serviceVariant:'Box'});
+ s=result.state;assert.equal(s.enquiries.find(e=>e.id===enquiryId).serviceVariant,'Box');
+ result=apply(s,'enquiryReview',{id:enquiryId,outcome:'Create lead'});s=result.state;const id=result.id;
+ result=apply(s,'edit',{id,customer:'Harsh Patel',service:'Fumigation',serviceVariant:'40 Feet'});s=result.state;
+ assert.equal(s.enquiries.find(e=>e.id===enquiryId).serviceVariant,'40 Feet');
+ s=apply(s,'handoff',{id,salesOwner:'se'}).state;
+ assert.match(apply(s,'edit',{id,customer:'Harsh Patel',service:'Termite Control'}).error,/locked/);
+ s.active='se';result=apply(s,'salesEdit',{id,customer:'Harsh Patel',phone:'9876543210',service:'Termite Control'});
+ assert.equal(result.error,undefined);s=result.state;
+ assert.equal(s.leads.find(l=>l.id===id).serviceVariant,'');
+ assert.equal(s.enquiries.find(e=>e.id===enquiryId).service,'Termite Control');
+ assert.match(s.audit[0].detail,/serviceVariant/);
+ result=apply(s,'salesEdit',{id,customer:'Harsh Patel',phone:'9876543210',service:'Special export treatment',serviceVariant:'Wooden crates'});
+ assert.equal(result.error,undefined);s=result.state;
+ assert.equal(migrateWorkspace(s).leads.find(l=>l.id===id).serviceVariant,'Wooden crates');
+});
+
+test('quotation carries the service subtype into the order while container size stays separate from count',()=>{
+ let s=seed();s.active='se';const id='L1006';
+ let result=apply(s,'quote',{id,service:'Fumigation',serviceVariant:'40 Feet',quantity:'3',amount:'18000',discount:'0',expiry:day(7),scope:'Treat three export containers'});
+ assert.equal(result.error,undefined);s=result.state;
+ assert.equal(s.leads.find(l=>l.id===id).quantity,3);
+ s=apply(s,'send',{id}).state;result=apply(s,'accept',{id});
+ assert.equal(result.error,undefined);const order=result.state.orders.find(o=>o.leadId===id);
+ assert.equal(order.service,'Fumigation');assert.equal(order.serviceVariant,'40 Feet');assert.equal(order.quantity,3);assert.equal(order.unit,'containers');
+ assert.match(apply(result.state,'salesEdit',{id,customer:'Bluebay Cold Storage',phone:'9876543210',service:'GPC (General Pest Control)'}).error,/accepted|locked/i);
+});
+
+
+test('direct source editor saves all listed and custom sources without changing ownership or other lead fields',()=>{
+ assert.deepEqual(LEAD_SOURCES,['GOOGLE','TRADE INDIA','JUSTDIAL','FRIEND','WALK IN']);
+ let s=seed();s.active='ce';const id='L1001';
+ for(const source of [...LEAD_SOURCES,'Export association']){
+  const before=structuredClone(s.leads.find(l=>l.id===id));
+  const result=apply(s,'source',{id,source});assert.equal(result.error,undefined);s=result.state;
+  const after=s.leads.find(l=>l.id===id);assert.deepEqual(after,{...before,source});
+  assert.equal(s.audit[0].action,'Lead source updated');assert.match(s.audit[0].detail,/ -> /);
+ }
+ const auditCount=s.audit.length;s=apply(s,'source',{id,source:'Export association'}).state;assert.equal(s.audit.length,auditCount);
+ assert.match(apply(s,'source',{id,source:'  '}).error,/source/);
+ s=apply(s,'handoff',{id,salesOwner:'se'}).state;
+ assert.match(apply(s,'source',{id,source:'GOOGLE'}).error,/locked/);
+ s.active='se2';assert.match(apply(s,'source',{id,source:'GOOGLE'}).error,/outside/);
+ s.active='se';const changed=apply(s,'source',{id,source:'JUSTDIAL'});assert.equal(changed.error,undefined);
+ s=changed.state;s.permissions['Sales Executive'].salesEdit=false;
+ assert.match(apply(s,'source',{id,source:'GOOGLE'}).error,/permissions/);
+ s.permissions['Sales Executive'].salesEdit=true;s.leads.find(l=>l.id===id).quote={status:'Accepted'};
+ assert.match(apply(s,'source',{id,source:'GOOGLE'}).error,/locked/);
+});
+
+test('source updates synchronize linked intake and remain visible to Admin without transferring ownership',()=>{
+ let s=seed();s.active='ce';let result=apply(s,'enquiryReview',{id:'ENQ-MORBI-001',outcome:'Send to Sales',salesOwner:'se'});
+ const id=result.id;s=result.state;s.active='se';result=apply(s,'source',{id,source:'WALK IN'});assert.equal(result.error,undefined);
+ s=result.state;assert.equal(s.enquiries.find(e=>e.id==='ENQ-MORBI-001').source,'WALK IN');
+ s.active='admin';const lead=s.leads.find(l=>l.id===id),view=leadOwnership(s,lead);
+ assert.equal(view.current.id,'se');assert.equal(view.crm.id,'ce');assert.equal(view.sales.id,'se');
+ assert.equal(view.lastUpdate.actor,'Karan Shah');assert.equal(visible(s,current(s),lead),true);
+ assert.match(apply(s,'source',{id,source:'GOOGLE'}).error,/locked/);
+});
+
+test('Admin ownership history separates assignment, editor and original CRM responsibility',()=>{
+ let s=seed();s.active='admin';const id='L1001';
+ let result=apply(s,'assign',{id,owner:'ce2',reason:'Balance workload'});assert.equal(result.error,undefined);s=result.state;
+ const crmChange=structuredClone(s.audit[0]);
+ assert.deepEqual(crmChange.assignment,{department:'CRM',fromId:'ce',fromName:'Riya Patel',toId:'ce2',toName:'Arjun Mehta'});
+ assert.match(crmChange.detail,/Riya Patel -> Arjun Mehta.*Balance workload/);
+ let lead=s.leads.find(l=>l.id===id),view=leadOwnership(s,lead);
+ assert.equal(view.current.id,'ce2');assert.equal(view.crm.id,'ce2');assert.equal(view.lastUpdate.actor,'Aditi Shah');
+ assert.equal(view.history.length,1);assert.equal(lead.salesOwner,'se');
+ result=apply(s,'assign',{id,owner:'ce2',reason:'No change'});assert.match(result.error,/different owner/);
+ assert.equal(leadOwnership(result.state,result.state.leads.find(l=>l.id===id)).lastUpdate.id,crmChange.id);
+ s=apply(s,'handoff',{id,salesOwner:'se'}).state;
+ result=apply(s,'assign',{id,owner:'se2',reason:'Site visit availability'});assert.equal(result.error,undefined);s=result.state;
+ lead=s.leads.find(l=>l.id===id);view=leadOwnership(s,lead);
+ assert.equal(view.current.id,'se2');assert.equal(view.crm.id,'ce2');assert.equal(view.sales.id,'se2');assert.equal(view.department,'Sales');
+ assert.equal(view.history.length,3);assert.equal(view.history[0].assignment.fromId,'se');assert.equal(view.history[0].assignment.toId,'se2');
+ assert.equal(view.history[1].assignment.fromId,'ce2');assert.equal(view.history[1].assignment.toId,'se');
+ s.users.find(u=>u.id==='ce').name='Updated staff name';
+ assert.equal(view.history[2].assignment.fromName,'Riya Patel');
+ assert.deepEqual(migrateWorkspace(s).audit,s.audit);
+ s.active='ce2';assert.match(apply(s,'assign',{id,owner:'se',reason:'Try change'}).error,/managers|Admin/);
+ s.active='admin';assert.match(apply(s,'assign',{id,owner:'se3',reason:'Different team'}).error,/department and team/);
+});
