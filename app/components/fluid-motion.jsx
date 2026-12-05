@@ -12,7 +12,7 @@ export function useFluidFeedback() {
     const ripple = event => {
       if (reducedMotion.matches || event.button > 0 || (event.type === 'click' && event.detail !== 0)) return;
       const control = event.target.closest?.('button, summary, select, input[type="checkbox"]');
-      if (!control || control.disabled || !control.closest('.app, .overlay')) return;
+      if (!control || control.disabled || control.matches('.sidebar-theme-toggle') || !control.closest('.app, .overlay')) return;
       const bounds = control.getBoundingClientRect();
       if (!bounds.width || !bounds.height) return;
       const keyboard = event.type === 'click';

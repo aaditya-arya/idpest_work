@@ -1,13 +1,13 @@
-/* One motion rhythm: press 160ms, navigation 380ms, layout 400ms, theme 680ms. */
-:root{--motion-quick:160ms;--motion-control:240ms;--motion-view:380ms;--motion-ease:cubic-bezier(.22,.72,.18,1);--motion-layout:400ms;--motion-theme:680ms;--motion-travel:24px}
+/* One motion rhythm: press 160ms, content navigation 240ms, sidebar 240ms, theme 620ms. */
+:root{--motion-quick:160ms;--motion-control:240ms;--motion-view:240ms;--motion-ease:cubic-bezier(.22,.72,.18,1);--motion-layout:240ms;--motion-theme:620ms;--theme-ease:cubic-bezier(.4,0,.2,1);--motion-travel:8px}
 .workspace-shell{--sidebar-motion:var(--motion-layout) var(--motion-ease)}
 .workspace-shell .content{animation:workspace-motion-arrive var(--motion-view) var(--motion-ease) both}
 .role-rail nav>button{transition:color 240ms var(--motion-ease),background-color 240ms var(--motion-ease),transform 220ms var(--motion-ease)}
 .role-rail button>svg{transition:transform 300ms var(--motion-ease)}
 .role-rail button:not(:disabled):active>svg{transform:scale(.91)}
-.sidebar-label{transition:opacity 200ms var(--motion-ease)}
-.sidebar-expanded .sidebar-label{transition-delay:65ms}
-.rail-glow{transition:transform 380ms var(--motion-ease),width 400ms var(--motion-ease),height 300ms var(--motion-ease)}
+.sidebar-label{transition:opacity 130ms var(--motion-ease)}
+.sidebar-expanded .sidebar-label{transition-delay:30ms}
+.rail-glow{transition:transform 240ms var(--motion-ease),width 180ms var(--motion-ease),height 180ms var(--motion-ease)}
 .sidebar-theme-toggle>.theme-switch{transition:background-color 350ms var(--motion-ease)}
 .theme-switch:before{transition:transform 380ms cubic-bezier(.22,.8,.24,1.08),background-color 350ms var(--motion-ease)}
 .sidebar-theme-toggle>svg{animation:theme-icon-arrive 380ms var(--motion-ease) both}
@@ -25,7 +25,7 @@
 @keyframes theme-icon-arrive{from{opacity:.4;transform:rotate(-35deg) scale(.8)}to{opacity:1;transform:rotate(0) scale(1)}}
 
 /* Do not replay a CSS entrance when a native transition finishes. */
-:is(.content,.master-view,.record-drawer.dialog,.record-tab-panel)[data-motion-entered]{animation:none!important}
+:is(.content,.master-view,.record-drawer.dialog,.record-tab-panel,.sidebar-theme-toggle>svg)[data-motion-entered]{animation:none!important}
 
 /* Snapshot only the changing surface; the sidebar indicator remains live. */
 @supports(view-transition-name:workspace-view){
@@ -36,7 +36,8 @@
  ::view-transition{pointer-events:none}
  ::view-transition-group(*){animation-duration:var(--motion-view);animation-timing-function:var(--motion-ease)}
  ::view-transition-old(root),::view-transition-new(root){animation:none;mix-blend-mode:normal}
- :root:not([data-motion='theme'])::view-transition-old(root),:root:not([data-motion='theme'])::view-transition-new(root){display:none}
+ :root:not([data-motion='theme'])::view-transition-old(root){display:none}
+ :root:not([data-motion='theme'])::view-transition-new(root){opacity:1}
  ::view-transition-old(workspace-view){animation:workspace-view-out 230ms var(--motion-ease) both;mix-blend-mode:normal}
  ::view-transition-new(workspace-view){animation:workspace-view-in 380ms var(--motion-ease) both;mix-blend-mode:normal}
  :root[data-motion-direction='back']{--motion-travel:-24px}
@@ -47,9 +48,16 @@
  :root[data-motion='tab'] .record-drawer .record-tab-panel{view-transition-name:record-tab}
  ::view-transition-old(record-tab){animation:workspace-tab-out 180ms var(--motion-ease) both}
  ::view-transition-new(record-tab){animation:workspace-tab-in 300ms var(--motion-ease) both}
- :root[data-motion='theme']::view-transition-group(root){animation-duration:var(--motion-theme)}
- :root[data-motion='theme']::view-transition-old(root){z-index:1}
- :root[data-motion='theme']::view-transition-new(root){z-index:2;animation:workspace-theme-reveal var(--motion-theme) var(--motion-ease) both}
+ /* Capture final palette colours, not intermediate button/rail colour fades. */
+ :root[data-motion='theme']:not([data-motion-fallback]) *,
+ :root[data-motion='theme']:not([data-motion-fallback]) *::before,
+ :root[data-motion='theme']:not([data-motion-fallback]) *::after{transition:none!important;animation:none!important}
+ :root[data-motion='theme']::view-transition-group(root){animation:none}
+ :root[data-motion='theme']::view-transition-image-pair(root){isolation:isolate}
+ :root[data-motion='theme']::view-transition-old(root){z-index:1;opacity:1}
+ :root[data-motion='theme']::view-transition-new(root){z-index:2;opacity:1;animation:workspace-theme-reveal var(--motion-theme) var(--theme-ease) both}
+ :root[data-motion='theme'][data-motion-direction='back']::view-transition-new(root){z-index:1;animation:none}
+ :root[data-motion='theme'][data-motion-direction='back']::view-transition-old(root){z-index:2;animation:workspace-theme-retract var(--motion-theme) var(--theme-ease) both}
 }
 @keyframes workspace-view-out{to{opacity:0;transform:translate3d(calc(var(--motion-travel)*-.6),0,0)}}
 @keyframes workspace-view-in{from{opacity:0;transform:translate3d(var(--motion-travel),0,0)}to{opacity:1;transform:none}}
@@ -58,6 +66,7 @@
 @keyframes workspace-tab-out{to{opacity:0;transform:translateY(-5px)}}
 @keyframes workspace-tab-in{from{opacity:0;transform:translateY(7px)}to{opacity:1;transform:none}}
 @keyframes workspace-theme-reveal{from{clip-path:circle(0 at var(--theme-x) var(--theme-y))}to{clip-path:circle(var(--theme-radius) at var(--theme-x) var(--theme-y))}}
+@keyframes workspace-theme-retract{from{clip-path:circle(var(--theme-radius) at var(--theme-x) var(--theme-y))}to{clip-path:circle(0 at var(--theme-x) var(--theme-y))}}
 /* Older browsers retain a colour fade and the normal CSS entrance animations. */
 :root[data-motion-fallback='theme'] :is(body,button,input,select,textarea,.role-rail,.panel,.glance-card,.calendar-panel,.calendar-daily,.dialog,.formfooter,.drawer-heading){transition:background-color 500ms var(--motion-ease),color 500ms var(--motion-ease),border-color 500ms var(--motion-ease)}
 @media(prefers-reduced-motion:reduce){

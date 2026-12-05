@@ -69,7 +69,7 @@ export default function Workspace(){
  function run(action,p={}){
   const result=apply(state,action,p);setState(result.state);setError(result.error||'');
   if(!result.error){
-   if(action!=='focus')setNotice(action==='switch'?`Viewing as ${current(result.state).name} / ${current(result.state).role}`:'Changes saved. Action recorded in the activity log.');
+   if(action==='switch')setNotice('');else if(action!=='focus')setNotice('Changes saved. Action recorded in the activity log.');
    if(action==='switch'){setModal(null);setPage(startPage(result.state,current(result.state)));setFilter('All');}
    else if(action.startsWith('enquiry')){
     if(result.enquiryId){setPage('Leads');setFilter('All');;setModal({type:'detail',id:result.id});setNotice(result.state.leads.find(l=>l.id===result.id)?.stage==='Handed off'?'Confirmed and sent directly to Sales.':'Lead created.')}
@@ -80,7 +80,7 @@ export default function Workspace(){
   return result;
  }
 
- function switchRole(role){const target=state.users.find(x=>x.role===role&&x.active);if(target)transitionWorkspace(()=>run('switch',{userId:target.id}))}
+ function switchRole(role){const target=state.users.find(x=>x.role===role&&x.active);if(target&&target.id!==u.id)transitionWorkspace(()=>run('switch',{userId:target.id}),{kind:'role'})}
  function openMaster(){setModal(null);setPage('Overview');setMasterVersion(value=>value+1)}
  function navigateFromMaster(target){navigate(target);}
  function navigate(name){if(name===page&&name!=='Overview')return;const direction=destinations.findIndex(([key])=>key===name)<destinations.findIndex(([key])=>key===page)?'back':'forward';transitionWorkspace(()=>{if(name==='Overview'&&u.role==='Admin')openMaster();else setPage(name);setFilter('All');},{direction});}

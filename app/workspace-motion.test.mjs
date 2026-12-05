@@ -17,11 +17,11 @@ function environment({reduced=false,native=true,hidden=false}={}){
 
 test('rapid page/theme changes commit in order exactly once and superseded cleanup cannot clear a newer animation',async()=>{
  const e=environment(),updates=[];
- e.motion(()=>updates.push('page'),{direction:'back'});
+ e.motion(()=>updates.push('drawer'),{kind:'drawer',direction:'back'});
  assert.equal(e.root.dataset.motionDirection,'back');
  e.motion(()=>updates.push('theme'),{kind:'theme',origin:{getBoundingClientRect:()=>({left:10,top:20,width:40,height:40})}});
- assert.deepEqual(updates,['page']);assert.equal(e.transitions[0].skipped,true);
- e.callbacks[1]();e.callbacks[0]();assert.deepEqual(updates,['page','theme']);
+ assert.deepEqual(updates,['drawer']);assert.equal(e.transitions[0].skipped,true);
+ e.callbacks[1]();e.callbacks[0]();assert.deepEqual(updates,['drawer','theme']);
  assert.equal(e.properties.get('--theme-x'),'30px');assert.equal(e.properties.get('--theme-y'),'40px');
  assert.ok(Number.parseFloat(e.properties.get('--theme-radius'))>1200);
  e.transitions[0].finish();await Promise.resolve();assert.equal(e.root.dataset.motion,'theme');
@@ -41,7 +41,7 @@ test('unsupported, hidden and reduced-motion environments preserve every action 
   e.timers.forEach(fn=>fn());assert.equal(e.root.dataset.motion,undefined);
  }
  const e=environment();let updated=0;e.doc.startViewTransition=()=>{throw Error('Snapshot unavailable');};
- e.motion(()=>updated++);assert.equal(updated,1);assert.equal(e.root.dataset.motion,undefined);
+ e.motion(()=>updated++,{kind:'drawer'});assert.equal(updated,1);assert.equal(e.root.dataset.motion,undefined);
 });
 
 test('fallback cleanup cannot remove an active transition, and server-side calls still update',()=>{
@@ -56,7 +56,7 @@ test('fallback cleanup cannot remove an active transition, and server-side calls
 
 test('native transitions mark entered surfaces so CSS does not replay after completion',async()=>{
  const e=environment(),surface={dataset:{}};e.doc.querySelectorAll=()=>[surface];
- let updated=0;e.motion(()=>updated++);e.callbacks[0]();
+ let updated=0;e.motion(()=>updated++,{kind:'drawer'});e.callbacks[0]();
  assert.equal(surface.dataset.motionEntered,'true');assert.equal(updated,1);
  e.transitions[0].finish();await Promise.resolve();assert.equal(e.root.dataset.motion,undefined);
  assert.equal(surface.dataset.motionEntered,'true');
@@ -68,4 +68,50 @@ test('reduced-motion nested actions use one commit and preserve their order',()=
  const motion=createWorkspaceMotion({getDocument:()=>e.doc,getWindow:()=>e.win,commit:fn=>{commits++;fn();}});
  motion(()=>{updates.push('close');motion(()=>updates.push('next'));});
  assert.deepEqual(updates,['close','next']);assert.equal(commits,1);
+});
+
+
+function contentAnimationEnvironment(){
+ const e=environment(),animations=[],selectors=[];
+ const surface={dataset:{},animate(frames,options){
+  let finish;const animation={frames,options,finished:new Promise(resolve=>finish=resolve),cancel(){this.cancelled=true;},finish};animations.push(animation);return animation;
+ }};
+ e.doc.querySelector=selector=>{selectors.push(selector);return surface;};
+ e.doc.querySelectorAll=()=>[surface];
+ return {...e,surface,animations,selectors};
+}
+
+test('sidebar navigation updates immediately and animates only content without any document snapshot',async()=>{
+ const e=contentAnimationEnvironment();let page='Overview';
+ e.motion(()=>{page='Enquiries';});
+ assert.equal(page,'Enquiries');assert.equal(e.transitions.length,0);
+ assert.deepEqual(e.selectors,['.workspace-shell .content']);
+ assert.equal(e.animations[0].options.duration,240);assert.equal(e.surface.dataset.motionEntered,'true');
+ e.motion(()=>{page='Leads';},{direction:'back'});
+ assert.equal(page,'Leads');assert.equal(e.animations[0].cancelled,true);assert.equal(e.transitions.length,0);
+ assert.match(e.animations[1].frames[0].transform,/-8px/);
+ e.animations[0].finish();await Promise.resolve();assert.equal(e.root.dataset.motion,'page');
+ e.animations[1].finish();await Promise.resolve();assert.equal(e.root.dataset.motion,undefined);
+});
+
+test('role changes crossfade in place and record tabs animate only their panel',()=>{
+ const e=contentAnimationEnvironment();let role='CRM Executive';
+ e.motion(()=>{role='Sales Executive';},{kind:'role'});
+ assert.equal(role,'Sales Executive');assert.equal(e.transitions.length,0);
+ assert.equal(e.animations[0].frames[0].transform,'translateX(0px)');
+ e.motion(()=>{},{kind:'tab'});
+ assert.equal(e.selectors.at(-1),'.record-drawer .record-tab-panel');
+ assert.equal(e.transitions.length,0);
+});
+
+test('light expansion and dark retraction retain the same switch origin and pending theme updates',async()=>{
+ const e=environment(),origin={getBoundingClientRect:()=>({left:50,top:100,width:40,height:30})};let theme='dark';
+ e.motion(()=>{theme='light';},{kind:'theme',direction:'forward',origin});
+ e.callbacks[0]();assert.equal(theme,'light');const x=e.properties.get('--theme-x'),y=e.properties.get('--theme-y');
+ e.motion(()=>{theme='dark';},{kind:'theme',direction:'back',origin});
+ assert.equal(e.transitions[0].skipped,true);e.callbacks[1]();
+ assert.equal(theme,'dark');assert.equal(e.root.dataset.motionDirection,'back');
+ assert.equal(e.properties.get('--theme-x'),x);assert.equal(e.properties.get('--theme-y'),y);
+ e.transitions[0].finish();await Promise.resolve();assert.equal(e.root.dataset.motionDirection,'back');
+ e.transitions[1].finish();await Promise.resolve();assert.equal(e.root.dataset.motion,undefined);
 });

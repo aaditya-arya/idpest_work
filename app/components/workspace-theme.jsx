@@ -23,7 +23,7 @@ export default function useWorkspaceTheme() {
     transitionWorkspace(()=>{
       document.documentElement.dataset.theme=next;setTheme(next);
       try{localStorage.setItem(KEY,next)}catch{}
-    },{kind:'theme',origin:event?.currentTarget});
+    },{kind:'theme',direction:next==='light'?'forward':'back',origin:event?.currentTarget});
   };
   return {theme,toggleTheme};
 }
