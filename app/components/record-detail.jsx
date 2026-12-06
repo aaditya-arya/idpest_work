@@ -1,10 +1,13 @@
 'use client';
-import {forwardRef} from 'react';
+import {forwardRef,useContext} from 'react';
+import {RecordPanelContext} from './record-panel-context';
 import {ClipboardList,Check,Clock3,ArrowUpRight} from 'lucide-react';
 import FieldLabel from './field-label';
 
 export function RecordHero({reference,status,subtitle,amount,caption,Icon=ClipboardList}) {
- return <div className="record-hero"><span className="record-hero-icon"><Icon size={25} strokeWidth={1.6}/></span><div className="record-hero-copy"><span className="record-reference" title={reference}>{reference||'Customer record'}</span>{subtitle&&<p>{subtitle}</p>}<span className={'badge '+String(status||'').toLowerCase().replaceAll(' ','-')}>{status||'Open'}</span></div>{amount&&<div className="record-hero-value"><strong>{amount}</strong><span>{caption}</span></div>}</div>;
+ const panel=useContext(RecordPanelContext),normalize=value=>String(value||'').trim().toLowerCase();
+ const repeated=!!subtitle&&[panel.title,panel.subtitle].some(value=>normalize(value)===normalize(subtitle));
+ return <div className="record-hero"><span className="record-hero-icon"><Icon size={25} strokeWidth={1.6}/></span><div className="record-hero-copy"><span className="record-reference" title={reference}>{reference||'Customer record'}</span>{subtitle&&!repeated&&<p>{subtitle}</p>}<span className={'badge '+String(status||'').toLowerCase().replaceAll(' ','-')}>{status||'Open'}</span></div>{amount&&<div className="record-hero-value"><strong>{amount}</strong><span>{caption}</span></div>}</div>;
 }
 export function RecordSection({title,description,children,action}) {
  return <section className="record-section"><div className="record-section-heading"><div><h3>{title}</h3>{description&&<p>{description}</p>}</div>{action}</div>{children}</section>;

@@ -74,6 +74,7 @@ export function createWorkspaceMotion({getDocument=()=>globalThis.document,getWi
     return done;
    }
    const before=kind==='resize'?surface?.getBoundingClientRect():null;
+   const beforeRadius=before?win.getComputedStyle?.(surface).borderRadius:undefined;
    entry.apply();
    const next=doc.querySelector?.('.record-drawer.dialog');
    if(['resize','drawer'].includes(kind)&&typeof next?.animate==='function'){
@@ -88,9 +89,10 @@ export function createWorkspaceMotion({getDocument=()=>globalThis.document,getWi
       restoreSurface=()=>Object.assign(next.style,prior);
       Object.assign(next.style,fixed);
       const bounds=rect=>({left:`${rect.left}px`,top:`${rect.top}px`,width:`${rect.width}px`,height:`${rect.height}px`,transform:'none',opacity:1});
-      frames=[bounds(before),bounds(after)];
+      const afterRadius=win.getComputedStyle?.(next).borderRadius;
+      frames=[{...bounds(before),...(beforeRadius?{borderRadius:beforeRadius}:{})},{...bounds(after),...(afterRadius?{borderRadius:afterRadius}:{})}];
      }
-     entry.animation=next.animate(frames,{duration:kind==='resize'?320:340,easing:'cubic-bezier(.22,.72,.18,1)',composite:'replace'});
+     entry.animation=next.animate(frames,{duration:kind==='resize'?420:340,easing:kind==='resize'?'cubic-bezier(.2,.8,.2,1)':'cubic-bezier(.22,.72,.18,1)',composite:'replace'});
      entry.animation.finished.then(entry.clean,entry.clean);
     }catch{entry.clean();}
     return done;

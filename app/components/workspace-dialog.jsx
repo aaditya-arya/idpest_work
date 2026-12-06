@@ -3,6 +3,7 @@ import React, {useEffect, useLayoutEffect, useRef, useState} from 'react';
 import {X,PanelRight,Maximize2,Minimize2} from 'lucide-react';
 import {transitionWorkspace} from '../workspace-motion.mjs';
 import {createPortal} from 'react-dom';
+import {RecordPanelContext} from './record-panel-context';
 
 // Compare actual form values: opening a form, or restoring its original values,
 // must not cause an unsaved-change warning. Hidden conditional fields are included
@@ -95,15 +96,15 @@ export default function WorkspaceDialog({title,subtitle='Record workspace',wide,
     else if (editedFocus.current?.isConnected) editedFocus.current.focus();
   }, [confirm]);
 
-  const content=<div className={`overlay ${variant==='drawer'?'drawer-overlay':'confirmation-overlay'}${maximized?' is-maximized':''}`} onClick={() => requestLeave()}>
+  const content=<RecordPanelContext.Provider value={{title,subtitle}}><div className={`overlay ${variant==='drawer'?'drawer-overlay':'confirmation-overlay'}${maximized?' is-maximized':''}`} onClick={() => requestLeave()}>
     <section ref={box} tabIndex={-1} className={`dialog ${variant==='drawer'?'record-drawer':'confirmation-dialog'}${wide ? ' wide' : ''}${maximized?' is-maximized':''}`} role="dialog" aria-modal="true" aria-label={confirm ? 'Discard unsaved changes?' : title} onClick={event => event.stopPropagation()}>
       <div className="dialog-content" hidden={confirm}>
-        <div className="panelhead drawer-heading"><div><span className="drawer-context"><PanelRight size={15}/>{subtitle}</span><h2>{title}</h2></div><div className="drawer-heading-actions">{variant==='drawer'&&<button type="button" className="icon" aria-label={maximized?'Restore side panel':'Maximize details'} title={maximized?'Restore side panel':'Maximize details'} aria-pressed={maximized} onClick={toggleMaximized}>{maximized?<Minimize2 size={19}/>:<Maximize2 size={19}/>}</button>}<button type="button" className="icon" aria-label="Close dialog" onClick={() => requestLeave()}><X/></button></div></div>
+        <div className="panelhead drawer-heading"><div className="drawer-heading-copy"><span className="drawer-context"><PanelRight size={15}/>{subtitle}</span><h2>{title}</h2></div><div className="drawer-heading-actions">{variant==='drawer'&&<button type="button" className="icon" aria-label={maximized?'Restore side panel':'Maximize details'} title={maximized?'Restore side panel':'Maximize details'} aria-pressed={maximized} onClick={toggleMaximized}>{maximized?<Minimize2 size={19}/>:<Maximize2 size={19}/>}</button>}<button type="button" className="icon" aria-label="Close dialog" onClick={() => requestLeave()}><X/></button></div></div>
         <div className="drawer-scroll">{error && <div role="alert" className="error">{error}</div>}
         {children({onCancel: () => requestLeave(), onLeave: requestLeave})}</div>
       </div>
       {confirm && <div className="unsaved-confirm" role="alertdialog" aria-modal="true" aria-labelledby="unsaved-title" aria-describedby="unsaved-message"><h2 id="unsaved-title">Discard unsaved changes?</h2><p id="unsaved-message">You have edited this form. Keep editing, or discard your changes and close it.</p><div className="actions"><button ref={keepEditing} className="primary" onClick={() => setConfirm(false)}>Keep editing</button><button onClick={() => {const action = pending.current; setConfirm(false); if(action)leave(action);}}>Discard changes</button></div></div>}
     </section>
-  </div>;
+  </div></RecordPanelContext.Provider>;
   return typeof document==='undefined'?content:createPortal(content,document.body);
 }

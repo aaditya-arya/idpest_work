@@ -175,7 +175,7 @@ function fallbackPanelEnvironment({native=false}={}){
 test('without snapshots resize animates geometry and close keeps the panel mounted until offscreen',async()=>{
  const e=fallbackPanelEnvironment();
  const resize=e.motion(()=>e.setBounds({left:16,top:16,width:1168,height:768}),{kind:'resize'});
- assert.equal(e.animations[0].options.duration,320);
+ assert.equal(e.animations[0].options.duration,420);
  assert.equal(e.animations[0].frames[0].left,'600px');assert.equal(e.animations[0].frames[0].width,'580px');
  assert.equal(e.animations[0].frames[1].width,'1168px');assert.equal(e.animations[0].frames[0].transform,'none');
  e.animations[0].finish();await resize;
@@ -208,4 +208,21 @@ test('record opens animate only the mounted panel even when document snapshots a
  e.animations[0].finish();await done;
  assert.equal(e.root.dataset.motion,undefined);
  assert.equal(e.panel.dataset.motionEntered,'true');
+});
+
+
+test('resizing interpolates corner radius and an interrupted resize restores layout styles',async()=>{
+ const e=fallbackPanelEnvironment({native:true});let radius='22px';
+ e.panel.style.position='relative';e.panel.style.width='32rem';
+ e.win.getComputedStyle=()=>({borderRadius:radius});
+ const resizing=e.motion(()=>{radius='20px';e.setBounds({left:16,top:16,width:1168,height:768});},{kind:'resize'});
+ assert.equal(e.animations[0].frames[0].borderRadius,'22px');
+ assert.equal(e.animations[0].frames[1].borderRadius,'20px');
+ assert.equal(e.panel.style.position,'fixed');
+ const theme=e.motion(()=>{}, {kind:'theme'});
+ await resizing;
+ assert.equal(e.panel.style.position,'relative');assert.equal(e.panel.style.width,'32rem');
+ assert.equal(e.animations.length,1);assert.equal(e.transitions.length,1);
+ e.callbacks[0]();e.transitions[0].finish();await theme;
+ assert.equal(e.root.dataset.motion,undefined);
 });
