@@ -12,7 +12,7 @@ export function recordStatus(record,{role='',context=''}={}){
  return role.startsWith('Sales')||expiryContext(context)||['handed','sales'].includes(context)?record.quote?.status||'Needs quotation':record.stage||'Not set';
 }
 export function filterRecords(records,filters={},options={}){
- const {query='',status='All',type='All',owner='All',source='All',date='All',today}=filters;
+ const {query='',status='All',type='All',owner='All',source='All',date='All',today,leadType='All'}=filters;
  const end=new Date((today||'2000-01-01')+'T12:00:00Z');end.setUTCDate(end.getUTCDate()+7);const nextWeek=end.toISOString().slice(0,10);
  return records.filter(record=>{
   if(status==='Archived'?!record.deleted:record.deleted)return false;
@@ -23,6 +23,7 @@ export function filterRecords(records,filters={},options={}){
   if(query.trim()&&!text.includes(query.trim().toLowerCase()))return false;
   if(type!=='All'&&customerType(record)!==type)return false;
   if(owner!=='All'&&recordOwner(record)!==owner)return false;
+  if(leadType!=='All'&&(record.leadType||(recordKind(record)==='enquiry'?'ENQUIRY':''))!==leadType)return false;
   if(source!=='All'&&record.source!==source)return false;
   const when=recordDate(record,options)?.slice(0,10);
   if(date==='Today'&&when!==today)return false;

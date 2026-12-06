@@ -36,6 +36,7 @@ export default function WorkspaceDialog({title,subtitle='Record workspace',wide,
     const controls = () => [...box.current.querySelectorAll('button:not(:disabled),input:not(:disabled),select:not(:disabled),textarea:not(:disabled),summary,[tabindex="0"]')].filter(element => element.getClientRects().length);
     box.current?.focus({preventScroll: true});
     const keyboard = event => {
+      if(event.defaultPrevented||box.current.querySelector('.workspace-select-popup[data-open]'))return;
       if (event.key === 'Escape') {event.preventDefault(); if (confirmRef.current) setConfirm(false); else closeRef.current();}
       if (event.key !== 'Tab') return;
       const items = controls(), first = items[0], last = items.at(-1);

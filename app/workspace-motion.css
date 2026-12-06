@@ -74,3 +74,16 @@
  ::view-transition-group(*),::view-transition-old(*),::view-transition-new(*){animation:none!important}
 }
 @media print{.workspace-shell .content,.record-drawer.dialog{view-transition-name:none;animation:none!important}}
+
+/* Saved/archived records move independently; the workspace shell stays put. */
+:root[data-motion='records']::view-transition-group(workspace-view){animation:none}
+:root[data-motion='records']::view-transition-old(workspace-view){display:none}
+:root[data-motion='records']::view-transition-new(workspace-view){animation:none;opacity:1;mix-blend-mode:normal}
+:root[data-motion='records']::view-transition-old(record-drawer){animation:record-save-dismiss 280ms var(--motion-ease) both;mix-blend-mode:normal}
+:root[data-motion='records']::view-transition-new(record-drawer){animation:workspace-drawer-in 320ms var(--motion-ease) both}
+@keyframes record-save-dismiss{to{transform:translateX(110%);opacity:0}}
+@keyframes record-row-insert{from{opacity:0;transform:translateX(48px)}to{opacity:1;transform:none}}
+@keyframes record-row-remove{from{opacity:1;transform:none}to{opacity:0;transform:translateX(72px)}}
+@keyframes record-row-change-out{to{opacity:0}}
+@keyframes record-row-change-in{from{opacity:.3}to{opacity:1}}
+@media(prefers-reduced-motion:reduce){::view-transition-group(*),::view-transition-old(*),::view-transition-new(*){animation:none!important}}

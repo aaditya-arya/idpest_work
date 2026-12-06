@@ -1,5 +1,5 @@
 import {leadOwnership} from './lead-ownership.mjs';
-import {LEAD_SOURCES} from './lead-classification.mjs';
+import {LEAD_SOURCES,LEAD_TYPES} from './lead-classification.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {seed,current,visible,reason,apply,checkHandoff,missing,MORBI_CASE,migrateWorkspace,visibleEnquiry,day} from './workspace-model.mjs';
@@ -217,7 +217,7 @@ test('service catalogue is carried from CRM intake into the Sales lead without i
  };
  for(const [service,variants] of Object.entries(services))for(const serviceVariant of variants){
   let s=seed();s.active='ce';
-  let result=apply(s,'enquiryCreate',{person:'Harsh Patel',phone:'9876543210',source:'Phone call',onBehalf:'Individual',service,serviceVariant});
+  let result=apply(s,'enquiryCreate',{person:'Harsh Patel',phone:'9876543210',address:'Export packing yard, Morbi',source:'Phone call',onBehalf:'Individual',service,serviceVariant});
   assert.equal(result.error,undefined);const enquiryId=result.id;s=result.state;
   result=apply(s,'enquiryReview',{id:enquiryId,outcome:'Send to Sales',salesOwner:'se'});
   assert.equal(result.error,undefined);const lead=result.state.leads.find(l=>l.id===result.id);
@@ -229,9 +229,9 @@ test('service catalogue is carried from CRM intake into the Sales lead without i
 
 test('CRM and Sales service edits persist, clear stale subtypes, and retain the handoff lock',()=>{
  let s=seed();s.active='ce';
- let result=apply(s,'enquiryCreate',{person:'Harsh Patel',phone:'9876543210',source:'Phone call',service:'Fumigation',serviceVariant:'20 Feet'});
+ let result=apply(s,'enquiryCreate',{person:'Harsh Patel',phone:'9876543210',address:'Export packing yard, Morbi',source:'Phone call',service:'Fumigation',serviceVariant:'20 Feet'});
  const enquiryId=result.id;s=result.state;
- result=apply(s,'enquiryEdit',{id:enquiryId,person:'Harsh Patel',phone:'9876543210',source:'Phone call',service:'Palletization',serviceVariant:'Box'});
+ result=apply(s,'enquiryEdit',{id:enquiryId,person:'Harsh Patel',phone:'9876543210',address:'Export packing yard, Morbi',source:'Phone call',service:'Palletization',serviceVariant:'Box'});
  s=result.state;assert.equal(s.enquiries.find(e=>e.id===enquiryId).serviceVariant,'Box');
  result=apply(s,'enquiryReview',{id:enquiryId,outcome:'Create lead'});s=result.state;const id=result.id;
  result=apply(s,'edit',{id,customer:'Harsh Patel',service:'Fumigation',serviceVariant:'40 Feet'});s=result.state;
@@ -313,4 +313,36 @@ test('Admin ownership history separates assignment, editor and original CRM resp
  assert.deepEqual(migrateWorkspace(s).audit,s.audit);
  s.active='ce2';assert.match(apply(s,'assign',{id,owner:'se',reason:'Try change'}).error,/managers|Admin/);
  s.active='admin';assert.match(apply(s,'assign',{id,owner:'se3',reason:'Different team'}).error,/department and team/);
+});
+
+
+test('new enquiries require a visible basic address and carry editable type through CRM and Sales',()=>{
+ const payload={person:'Hetal Shah',phone:'9825116000',address:'12, Export packing yard, Morbi',source:'Phone call',onBehalf:'Individual'};
+ let s=seed();s.active='ce';
+ const missing=apply(s,'enquiryCreate',{...payload,address:'  '});assert.match(missing.error,/Address is required/);assert.equal(missing.state.enquiries.length,s.enquiries.length);
+ for(const leadType of [...LEAD_TYPES,'Annual renewal']){
+  let result=apply(s,'enquiryCreate',{...payload,leadType});assert.equal(result.error,undefined);let state=result.state;const enquiryId=result.id;
+  result=apply(state,'enquiryReview',{id:enquiryId,outcome:'Send to Sales',salesOwner:'se'});assert.equal(result.error,undefined);state=result.state;const id=result.id;
+  const lead=state.leads.find(l=>l.id===id);assert.equal(lead.address,payload.address);assert.equal(lead.leadType,leadType);assert.equal(lead.stage,'Handed off');assert.equal(lead.quote,null);
+  state.active='se';result=apply(state,'salesEdit',{id,customer:lead.customer,phone:lead.phone,leadType:'SURVEY'});assert.equal(result.error,undefined);
+  assert.equal(result.state.enquiries.find(e=>e.id===enquiryId).leadType,'SURVEY');
+ }
+ let result=apply(s,'enquiryCreate',payload);assert.equal(result.state.enquiries.find(e=>e.id===result.id).leadType,'ENQUIRY');
+ const id=result.id;s=result.state;
+ assert.match(apply(s,'enquiryEdit',{...payload,id,address:''}).error,/Address is required/);
+ assert.match(apply(s,'enquiryEdit',{...payload,id,leadType:''}).error,/enquiry type/);
+ result=apply(s,'enquiryEdit',{...payload,id,leadType:'OPPORTUNITY'});assert.equal(result.error,undefined);
+ result=apply(result.state,'enquiryEdit',{...payload,id,phone:'9825116001'});assert.equal(result.error,undefined);
+ assert.equal(result.state.enquiries.find(e=>e.id===id).leadType,'OPPORTUNITY');
+ assert.match(result.state.audit[0].detail,/OPPORTUNITY/);
+ const old=seed();old.active='ce';old.enquiries[0].address='';
+ assert.match(apply(old,'enquiryReview',{id:old.enquiries[0].id,outcome:'Send to Sales',salesOwner:'se'}).error,/address/);
+});
+
+test('enquiry and lead classification filters remain independent of customer type and workflow status',async()=>{
+ const {filterRecords}=await import('./record-filters.mjs');
+ const records=[{id:'a',kind:'enquiry',status:'New',onBehalf:'Company',leadType:'SURVEY'},{id:'b',kind:'lead',stage:'Handed off',onBehalf:'Individual',leadType:'SURVEY'},{id:'c',kind:'enquiry',status:'New',onBehalf:'Individual'}];
+ assert.deepEqual(filterRecords(records,{leadType:'SURVEY'}).map(r=>r.id),['a','b']);
+ assert.deepEqual(filterRecords(records,{leadType:'SURVEY',type:'Company'}).map(r=>r.id),['a']);
+ assert.deepEqual(filterRecords(records,{leadType:'ENQUIRY'}).map(r=>r.id),['c']);
 });

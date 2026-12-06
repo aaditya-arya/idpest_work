@@ -1,24 +1,39 @@
 import {flushSync} from 'react-dom';
+import {recordMotionRules} from './record-motion.mjs';
 
 // Only themes and record drawers need document snapshots. Navigation animates
 // the content surface in place, leaving the sidebar continuously rendered.
 export function createWorkspaceMotion({getDocument=()=>globalThis.document,getWindow=()=>globalThis.window,commit=flushSync}={}) {
  let active=null,inCommit=false;
- return function motion(update,{kind='page',direction='forward',origin}={}) {
+ return function motion(update,{kind='page',direction='forward',origin,recordIds=[]}={}) {
   if(inCommit){update();return;}
   if(active){active.apply();active.transition?.skipTransition();active.animation?.cancel();active.clean();active=null;}
   const doc=getDocument(),win=getWindow();
   if(!doc||!win||doc.visibilityState==='hidden'||win.matchMedia('(prefers-reduced-motion: reduce)').matches){inCommit=true;try{commit(update);}finally{inCommit=false;}return;}
   const root=doc.documentElement;
-  let applied=false,native=false;
+  let applied=false,native=false,recordStyle=null,previousRows=[];
+  const targets=new Set(recordIds.filter(Boolean)),namedRows=new Map();
+  const prepareRows=()=>{
+   const names=[];
+   for(const row of doc.querySelectorAll?.('[data-record-id]')||[]){
+    if(!targets.has(row.dataset.recordId)||!/^record-row-[a-zA-Z0-9_-]+$/.test(row.dataset.motionName||''))continue;
+    if(!namedRows.has(row))namedRows.set(row,row.style.viewTransitionName||'');
+    row.style.viewTransitionName=row.dataset.motionName;names.push(row.dataset.motionName);
+   }
+   return names;
+  };
   const markEntered=()=>{for(const element of doc.querySelectorAll?.('.content,.master-view,.record-drawer.dialog,.record-tab-panel,.sidebar-theme-toggle>svg')||[])element.dataset.motionEntered='true';};
-  const entry={apply:()=>{if(!applied){applied=true;inCommit=true;try{commit(update);if(native)markEntered();}finally{inCommit=false;}}},clean:()=>{
+  const entry={apply:()=>{if(!applied){applied=true;inCommit=true;try{commit(update);if(native){markEntered();if(kind==='records'){
+    const nextRows=prepareRows();
+    if(doc.createElement){recordStyle=doc.createElement('style');recordStyle.textContent=recordMotionRules(previousRows,nextRows);doc.head.append(recordStyle);}
+   }}}finally{inCommit=false;}}},clean:()=>{
    if(active!==entry)return;
+   recordStyle?.remove();for(const [row,prior]of namedRows)row.style.viewTransitionName=prior;
    delete root.dataset.motion;delete root.dataset.motionDirection;delete root.dataset.motionFallback;
    active=null;
   }};
   active=entry;root.dataset.motion=kind;root.dataset.motionDirection=direction;
-  if(!['theme','drawer'].includes(kind)){
+  if(!['theme','drawer','records'].includes(kind)){
    // No fullscreen snapshot, no sidebar remount, and no delayed navigation.
    root.dataset.motionFallback=kind;entry.apply();
    const surface=doc.querySelector?.(kind==='tab'?'.record-drawer .record-tab-panel':'.workspace-shell .content');
@@ -44,6 +59,7 @@ export function createWorkspaceMotion({getDocument=()=>globalThis.document,getWi
    win.setTimeout(entry.clean,660);return;
   }
   try{
+   if(kind==='records')previousRows=prepareRows();
    native=true;entry.transition=doc.startViewTransition(entry.apply);
    entry.transition.ready.catch(()=>{});
    entry.transition.updateCallbackDone.catch(()=>{});

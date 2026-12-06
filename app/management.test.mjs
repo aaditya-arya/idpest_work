@@ -197,7 +197,7 @@ test('Sales summaries flag expiry across year boundaries and count open quoted v
 test('Individual and Company choices survive confirmation, quotation and the Operations order', () => {
   for(const type of ['Individual','Company']){
     let state=seed();
-    let result=apply(state,'enquiryCreate',{person:'Dev Patel',phone:'9825112090',source:'Phone call',onBehalf:type,company:type==='Company'?'Morbi Ceramic Exports':''});
+    let result=apply(state,'enquiryCreate',{person:'Dev Patel',phone:'9825112090',address:'Ceramic export yard, Morbi',source:'Phone call',onBehalf:type,company:type==='Company'?'Morbi Ceramic Exports':''});
     assert.equal(result.error,undefined);state=result.state;const enquiryId=result.id;
     result=apply(state,'enquiryReview',{id:enquiryId,outcome:'Send to Sales',salesOwner:'se'});
     assert.equal(result.error,undefined);state=result.state;const leadId=result.id;

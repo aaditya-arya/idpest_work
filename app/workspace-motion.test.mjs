@@ -1,3 +1,4 @@
+import {recordMotionRules} from './record-motion.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {createWorkspaceMotion} from './workspace-motion.mjs';
@@ -114,4 +115,30 @@ test('light expansion and dark retraction retain the same switch origin and pend
  assert.equal(e.properties.get('--theme-x'),x);assert.equal(e.properties.get('--theme-y'),y);
  e.transitions[0].finish();await Promise.resolve();assert.equal(e.root.dataset.motionDirection,'back');
  e.transitions[1].finish();await Promise.resolve();assert.equal(e.root.dataset.motion,undefined);
+});
+
+
+test('record changes target insert, removal and updates without adding selectors from record text',()=>{
+ const rules=recordMotionRules(['record-row-old','record-row-stable'],['record-row-new','record-row-stable','bad){}']);
+ assert.match(rules,/old\(record-row-old\).*record-row-remove/);
+ assert.match(rules,/new\(record-row-new\).*record-row-insert/);
+ assert.match(rules,/old\(record-row-stable\).*record-row-change-out/);
+ assert.match(rules,/new\(record-row-stable\).*record-row-change-in/);
+ assert.ok(!rules.includes('bad'));
+});
+
+test('saving and archiving snapshot only matching table rows and restore names/styles on completion',async()=>{
+ const e=environment(),styles=[];
+ const removed={dataset:{recordId:'e1',motionName:'record-row-before'},style:{viewTransitionName:''}};
+ const inserted={dataset:{recordId:'e1',motionName:'record-row-after'},style:{viewTransitionName:''}};
+ const other={dataset:{recordId:'e2',motionName:'record-row-other'},style:{viewTransitionName:''}};
+ let rows=[removed,other];e.doc.querySelectorAll=selector=>selector==='[data-record-id]'?rows:[];
+ e.doc.createElement=()=>({textContent:'',remove(){this.removed=true;}});e.doc.head={append:style=>styles.push(style)};
+ e.motion(()=>{rows=[inserted,other];},{kind:'records',recordIds:['e1']});
+ assert.equal(removed.style.viewTransitionName,'record-row-before');assert.equal(other.style.viewTransitionName,'');
+ e.callbacks[0]();assert.equal(inserted.style.viewTransitionName,'record-row-after');assert.equal(styles.length,1);
+ assert.match(styles[0].textContent,/record-row-remove/);assert.match(styles[0].textContent,/record-row-insert/);assert.ok(!styles[0].textContent.includes('record-row-other'));
+ e.transitions[0].finish();await Promise.resolve();assert.equal(styles[0].removed,true);
+ assert.equal(removed.style.viewTransitionName,'');assert.equal(inserted.style.viewTransitionName,'');
+ assert.equal(e.root.dataset.motion,undefined);
 });
