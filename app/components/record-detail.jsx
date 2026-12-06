@@ -10,7 +10,7 @@ export function RecordSection({title,description,children,action}) {
  return <section className="record-section"><div className="record-section-heading"><div><h3>{title}</h3>{description&&<p>{description}</p>}</div>{action}</div>{children}</section>;
 }
 export function RecordFields({fields}) {
- return <dl className="record-fields" style={{'--record-field-columns':Math.max(1,Math.min(fields.length,4)),'--record-wide-span':Math.max(1,Math.min(fields.length,2))}}>{fields.map(([label,value])=><div key={label} data-field={label} className={String(value||'').length>85?'field-wide':undefined}><dt><FieldLabel label={label}/></dt><dd>{value||<span className="muted">Not captured</span>}</dd></div>)}</dl>;
+ return <dl className="record-fields" style={{'--record-field-columns':Math.max(1,Math.min(fields.length,4)),'--record-wide-span':Math.max(1,Math.min(fields.length,2))}}>{fields.map(([label,value])=><div key={label} data-field={label} className={String(value??'').length>85?'field-wide':undefined}><dt><FieldLabel label={label}/></dt><dd>{value===null||value===undefined||value===''?<span className="muted">Not captured</span>:value}</dd></div>)}</dl>;
 }
 export function RecordProgress({steps,current}) {
  return <ol className="record-progress" aria-label="Current progress">{steps.map((label,index)=><li key={label} className={index<current?'done':index===current?'current':''} aria-current={index===current?'step':undefined}><span>{index<current?<Check size={13}/>:index===current?<Clock3 size={13}/>:<i/>}</span><strong>{label}</strong></li>)}</ol>;

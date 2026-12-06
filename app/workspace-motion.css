@@ -29,8 +29,8 @@
 
 /* Snapshot only the changing surface; the sidebar indicator remains live. */
 @supports(view-transition-name:workspace-view){
- .workspace-shell .content{view-transition-name:workspace-view}
- .record-drawer.dialog{view-transition-name:record-drawer}
+ :root[data-motion='records'] .workspace-shell .content{view-transition-name:workspace-view}
+ :root[data-motion='records'] .record-drawer.dialog{view-transition-name:record-drawer}
  :root[data-motion='theme'] .workspace-shell .content,:root[data-motion='theme'] .record-drawer.dialog{view-transition-name:none}
  :root[data-motion]:not([data-motion-fallback]) :is(.content,.master-view,.record-drawer.dialog,.record-tab-panel){animation:none}
  ::view-transition{pointer-events:none}
@@ -41,7 +41,6 @@
  ::view-transition-old(workspace-view){animation:workspace-view-out 230ms var(--motion-ease) both;mix-blend-mode:normal}
  ::view-transition-new(workspace-view){animation:workspace-view-in 380ms var(--motion-ease) both;mix-blend-mode:normal}
  :root[data-motion-direction='back']{--motion-travel:-24px}
- :root[data-motion='drawer']::view-transition-old(workspace-view),:root[data-motion='drawer']::view-transition-new(workspace-view){animation:none}
  ::view-transition-old(record-drawer){animation:workspace-drawer-out 280ms var(--motion-ease) both;mix-blend-mode:normal}
  ::view-transition-new(record-drawer){animation:workspace-drawer-in 380ms var(--motion-ease) both;mix-blend-mode:normal}
  :root[data-motion='tab'] .record-drawer.dialog{view-transition-name:none}
@@ -87,12 +86,6 @@
 @keyframes record-row-change-out{to{opacity:0}}
 @keyframes record-row-change-in{from{opacity:.3}to{opacity:1}}
 @media(prefers-reduced-motion:reduce){::view-transition-group(*),::view-transition-old(*),::view-transition-new(*){animation:none!important}}
-
-/* Maximize/restore morphs the same dialog; it does not reopen the record. */
-:root[data-motion='resize']::view-transition-group(record-drawer){animation-duration:320ms;animation-timing-function:var(--motion-ease)}
-:root[data-motion='resize']::view-transition-old(record-drawer){animation:record-row-change-out 160ms ease both;mix-blend-mode:normal}
-:root[data-motion='resize']::view-transition-new(record-drawer){animation:record-row-change-in 200ms ease both;mix-blend-mode:normal}
-:root[data-motion='resize']::view-transition-old(workspace-view),:root[data-motion='resize']::view-transition-new(workspace-view){animation:none}
 
 /* Pointer activation stays quiet; keyboard navigation keeps its focus indicator. */
 .record-row button:not(:focus-visible){outline:none}

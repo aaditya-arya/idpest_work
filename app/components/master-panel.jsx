@@ -1,9 +1,10 @@
 'use client';
 
-import React, {useEffect, useMemo, useRef, useState} from 'react';
+import React, {useEffect, useMemo, useRef, useState, useReducer} from 'react';
 import {ArrowLeft, ArrowUpRight, ChevronRight, Users, FileText, CalendarDays, HardHat, Package, ShoppingCart, Phone, Wallet, CalendarCheck, UserRoundCheck} from 'lucide-react';
 import {COLLECTIONS, DEPARTMENTS, MANAGEMENT_METRICS, rupees} from '../master-data.mjs';
 import {buildCalendarEvents} from '../management-calendar.mjs';
+import {initialManagementView,managementViewReducer} from '../management-navigation.mjs';
 import {day} from '../workspace-model.mjs';
 import {transitionWorkspace} from '../workspace-motion.mjs';
 import WorkspaceDialog from './workspace-dialog';
@@ -80,39 +81,39 @@ export function ManagementRecordInfo({record,collectionId,onClose}) {
  </div></RecordScrollArea><div className="formfooter drawer-actionbar"><button type="button" onClick={onClose}>Close</button></div></div>;
 }
 
-export function ManagementDetail({selection,onNavigate,onSelect}) {
+export function ManagementDetail({selection,onNavigate,onSelect,selectedId}) {
  const department=DEPARTMENTS.find(item=>item.id===selection.department);
  const collectionId=department?.collection||selection.collection,collection=COLLECTIONS[collectionId];
  if(!collection)return null;
- const selected=collection.rows.find(record=>record.id===selection.recordId);
- const close=()=>onSelect({...selection,recordId:undefined});
  return <>
   <div className="master-intro"><h2 id="master-title">{collection.title}</h2><p>{collection.description}</p></div>
   {department&&<div className="master-department-stats">{department.stats.map(([label,value])=><div key={label}><span>{label}</span><strong>{value}</strong></div>)}</div>}
   <div className="master-section-title"><h3>{collection.rows.length} records</h3><span>Select a row to open details</span></div>
-  <ManagementRecords records={collection.rows} collectionId={collectionId} selectedId={selected?.id} onSelect={record=>onSelect({...selection,recordId:record.id})}/>
+  <ManagementRecords records={collection.rows} collectionId={collectionId} selectedId={selectedId} onSelect={record=>onSelect({...selection,recordId:record.id})}/>
   {['crm','sales'].includes(department?.id)&&<button className="master-case-link" onClick={()=>onNavigate(department.id==='sales'?'Leads':'Enquiries')}><span><strong>{department.id==='sales'?'Open sales leads':'Open CRM enquiries'}</strong></span></button>}
-  {selected&&<WorkspaceDialog title={selected.title} subtitle={collection.title} onClose={close}>{({onCancel})=><ManagementRecordInfo record={selected} collectionId={collectionId} onClose={onCancel}/>}</WorkspaceDialog>}
  </>;
 }
 
 export default function AdminMaster({onNavigate}) {
-  const [selection, setSelection] = useState(null);
+  const [{selection,inspection},dispatch] = useReducer(managementViewReducer,initialManagementView);
   const [today] = useState(() => day());
   const events = useMemo(() => buildCalendarEvents(today), [today]);
   const content = useRef(null), back = useRef(null), previousSelection = useRef(null);
   const scope=selection?.department||selection?.collection||'overview';
-  const select=next=>transitionWorkspace(()=>setSelection(next),{kind:selection?.recordId||next?.recordId?'drawer':'page',direction:!next||selection?.recordId&&!next?.recordId?'back':'forward'});
+  const select=next=>transitionWorkspace(()=>dispatch({type:'select',target:next}),{kind:next?.recordId?'drawer':'page',direction:!next?'back':'forward'});
+  const inspectedCollection=DEPARTMENTS.find(item=>item.id===inspection?.department)?.collection||inspection?.collection;
+  const inspected=COLLECTIONS[inspectedCollection]?.rows.find(record=>record.id===inspection?.recordId);
+  const closeRecord=()=>dispatch({type:'close-record'});
   useEffect(() => {
     if (selection) {window.scrollTo({top: 0, behavior: 'instant'}); if(!selection.recordId)back.current?.focus({preventScroll: true});}
     else if (previousSelection.current) {window.scrollTo({top: 0, behavior: 'instant'}); content.current?.querySelector('button')?.focus({preventScroll: true});}
     previousSelection.current = selection;
   }, [scope]);
-  return <div className={`admin-master-layout ${selection?'master-detail-layout':'master-home-layout'}`}>
+  return <><div className={`admin-master-layout ${selection?'master-detail-layout':'master-home-layout'}`}>
     <section className="master-main" aria-label="Business overview" ref={content}>
       {selection && <div className="master-detail-nav"><button ref={back} className="master-page-back" onClick={() => select(null)}><ArrowLeft size={19}/>Back to overview</button><span>{selection.department ? 'Department' : 'Business overview'}</span></div>}
-      <div key={selection?.department || selection?.collection || 'overview'} className="master-view">{selection ? <ManagementDetail selection={selection} onNavigate={onNavigate} onSelect={select}/> : <ManagementHome onSelect={select} onNavigate={onNavigate}/>}</div>
+      <div key={selection?.department || selection?.collection || 'overview'} className="master-view">{selection ? <ManagementDetail selection={selection} selectedId={inspection?.recordId} onNavigate={onNavigate} onSelect={select}/> : <ManagementHome onSelect={select} onNavigate={onNavigate}/>}</div>
     </section>
     {!selection&&<BusinessCalendar events={events} today={today}/>}
-  </div>;
+  </div>{inspected&&<WorkspaceDialog key={inspectedCollection+inspected.id} title={inspected.title} subtitle={COLLECTIONS[inspectedCollection].title} onClose={closeRecord}>{({onCancel})=><ManagementRecordInfo record={inspected} collectionId={inspectedCollection} onClose={onCancel}/>}</WorkspaceDialog>}</>;
 }

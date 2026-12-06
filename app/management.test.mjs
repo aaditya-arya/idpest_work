@@ -1,5 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import {initialManagementView,managementViewReducer} from './management-navigation.mjs';
+import {COLLECTIONS,MANAGEMENT_METRICS} from './master-data.mjs';
 import {monthDays, shiftDate, shiftMonth, buildCalendarEvents, eventsOnDate, dailyTotals, activityPreview} from './management-calendar.mjs';
 import {recordActions} from './record-actions.mjs';
 import {seed, apply, current, isBusinessActivity, visible, visibleEnquiry, day, migrateWorkspace} from './workspace-model.mjs';
@@ -272,4 +274,31 @@ test('enquiry filters combine source and follow-up date and do not substitute qu
  const rows=[{id:'a',kind:'enquiry',person:'Hitesh',source:'Phone call',status:'Follow-up',owner:'ce',followUp:'2026-12-04'},{id:'b',kind:'enquiry',person:'Jignesh',source:'Website',status:'New',owner:'ce2',followUp:'2026-12-05'}];
  assert.deepEqual(filterRecords(rows,{today:'2026-12-05',source:'Phone call',date:'Overdue',owner:'ce'},{role:'CRM Manager',context:'enquiries'}).map(record=>record.id),['a']);
  assert.deepEqual(filterRecords(rows,{today:'2026-12-05',date:'Today'},{role:'CRM Manager',context:'enquiries'}).map(record=>record.id),['b']);
+});
+
+
+test('Admin overview preview rows inspect records without opening a collection behind them',()=>{
+ for(const {id:collection}of MANAGEMENT_METRICS){
+  for(const record of COLLECTIONS[collection].rows){
+   const opened=managementViewReducer(initialManagementView,{type:'select',target:{collection,recordId:record.id}});
+   assert.equal(opened.selection,null,'Overview must remain mounted with its calendar');
+   assert.equal(opened.inspection.recordId,record.id);
+   assert.deepEqual(managementViewReducer(opened,{type:'close-record'}),initialManagementView);
+  }
+ }
+ const annapurna=COLLECTIONS.enquiries.rows.find(row=>row.title==='Annapurna Foods');
+ assert.ok(annapurna);
+ const view=managementViewReducer(initialManagementView,{type:'select',target:{collection:'enquiries',recordId:annapurna.id}});
+ assert.equal(view.selection,null);assert.equal(view.inspection.collection,'enquiries');
+});
+
+test('explicit collection navigation and record close preserve their original destination',()=>{
+ const collection=managementViewReducer(initialManagementView,{type:'select',target:{collection:'jobs'}});
+ assert.deepEqual(collection,{selection:{collection:'jobs'},inspection:null});
+ const opened=managementViewReducer(collection,{type:'select',target:{collection:'jobs',recordId:COLLECTIONS.jobs.rows[0].id}});
+ assert.equal(opened.selection,collection.selection);
+ assert.deepEqual(managementViewReducer(opened,{type:'close-record'}),collection);
+ const switched=managementViewReducer(opened,{type:'select',target:{department:'store'}});
+ assert.deepEqual(switched,{selection:{department:'store'},inspection:null});
+ assert.deepEqual(managementViewReducer(switched,{type:'select',target:null}),initialManagementView);
 });

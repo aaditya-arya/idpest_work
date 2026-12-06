@@ -1,8 +1,8 @@
 import {flushSync} from 'react-dom';
 import {recordMotionRules} from './record-motion.mjs';
 
-// Only themes and record drawers need document snapshots. Navigation animates
-// the content surface in place, leaving the sidebar continuously rendered.
+// Only theme changes and saved record rows need document snapshots.
+// Panels and navigation animate their mounted surface; the page stays live.
 export function createWorkspaceMotion({getDocument=()=>globalThis.document,getWindow=()=>globalThis.window,commit=flushSync}={}) {
  let active=null,inCommit=false;
  return function motion(update,{kind='page',direction='forward',origin,recordIds=[]}={}) {
@@ -11,7 +11,7 @@ export function createWorkspaceMotion({getDocument=()=>globalThis.document,getWi
   const doc=getDocument(),win=getWindow();
   if(!doc||!win||doc.visibilityState==='hidden'||win.matchMedia('(prefers-reduced-motion: reduce)').matches){inCommit=true;try{commit(update);}finally{inCommit=false;}return Promise.resolve();}
   const root=doc.documentElement;
-  let applied=false,native=false,recordStyle=null,previousRows=[];
+  let applied=false,native=false,recordStyle=null,previousRows=[],restoreSurface=null;
   const targets=new Set(recordIds.filter(Boolean)),namedRows=new Map();
   const prepareRows=()=>{
    const names=[];
@@ -32,7 +32,7 @@ export function createWorkspaceMotion({getDocument=()=>globalThis.document,getWi
     if(doc.createElement){recordStyle=doc.createElement('style');recordStyle.textContent=recordMotionRules(previousRows,nextRows);doc.head.append(recordStyle);}
    }}}finally{inCommit=false;}}},clean:()=>{
    if(active!==entry)return;
-   recordStyle?.remove();for(const [row,prior]of namedRows)row.style.viewTransitionName=prior;
+   restoreSurface?.();recordStyle?.remove();for(const [row,prior]of namedRows)row.style.viewTransitionName=prior;
    delete root.dataset.motion;delete root.dataset.motionDirection;delete root.dataset.motionFallback;
    active=null;complete();
   }};
@@ -58,9 +58,10 @@ export function createWorkspaceMotion({getDocument=()=>globalThis.document,getWi
    root.style.setProperty('--theme-x',`${x}px`);root.style.setProperty('--theme-y',`${y}px`);
    root.style.setProperty('--theme-radius',`${Math.ceil(Math.hypot(Math.max(x,win.innerWidth-x),Math.max(y,win.innerHeight-y)))+2}px`);
   }
-  if(typeof doc.startViewTransition!=='function'){
+  if(['drawer','resize'].includes(kind)||typeof doc.startViewTransition!=='function'){
    root.dataset.motionFallback=kind;
-   // Animate the mounted surface when snapshot transitions are unavailable.
+   // Never snapshot the background when inspecting a record. Transparent page
+   // surfaces otherwise composite the old dashboard and a new table together.
    // For close, commit removal only after the panel has left the viewport.
    const surface=doc.querySelector?.('.record-drawer.dialog');
    if(kind==='drawer'&&direction==='back'&&typeof surface?.animate==='function'){
@@ -78,9 +79,18 @@ export function createWorkspaceMotion({getDocument=()=>globalThis.document,getWi
    if(['resize','drawer'].includes(kind)&&typeof next?.animate==='function'){
     markEntered();
     const after=next.getBoundingClientRect();
-    const from=before?{transform:`translate(${before.left-after.left}px,${before.top-after.top}px) scale(${before.width/after.width},${before.height/after.height})`,opacity:1}:{transform:`translateX(${win.innerWidth-after.left+24}px)`,opacity:0};
+    let frames=[{transform:`translateX(${win.innerWidth-after.left+24}px)`,opacity:0},{transform:'none',opacity:1}];
     try{
-     entry.animation=next.animate([{...from,transformOrigin:'top left'},{transform:'none',opacity:1,transformOrigin:'top left'}],{duration:kind==='resize'?320:340,easing:'cubic-bezier(.22,.72,.18,1)',composite:'replace'});
+     if(before){
+      // Interpolate bounds instead of scaling the text inside the panel.
+      const fixed={position:'fixed',margin:'0',maxWidth:'none',left:`${after.left}px`,top:`${after.top}px`,width:`${after.width}px`,height:`${after.height}px`};
+      const prior=Object.fromEntries(Object.keys(fixed).map(key=>[key,next.style[key]||'']));
+      restoreSurface=()=>Object.assign(next.style,prior);
+      Object.assign(next.style,fixed);
+      const bounds=rect=>({left:`${rect.left}px`,top:`${rect.top}px`,width:`${rect.width}px`,height:`${rect.height}px`,transform:'none',opacity:1});
+      frames=[bounds(before),bounds(after)];
+     }
+     entry.animation=next.animate(frames,{duration:kind==='resize'?320:340,easing:'cubic-bezier(.22,.72,.18,1)',composite:'replace'});
      entry.animation.finished.then(entry.clean,entry.clean);
     }catch{entry.clean();}
     return done;

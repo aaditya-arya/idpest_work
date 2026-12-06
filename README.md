@@ -155,3 +155,8 @@ The active sidebar destination uses a contrasting filled selection, a slim edge 
 
 
 Opening a dashboard queue does not leave a selection border around its summary card. Pointer clicks, including returning focus after closing a record, do not show keyboard outlines; Tab/keyboard navigation retains visible focus and the original control remains focusable.
+
+
+Admin Overview preview rows open their record panel directly while keeping the overview cards, calendar, scroll position and page mounted behind it. Only an explicit collection/department or View all action opens a full table. Opening and closing a record from a full table preserves that collection and its current filters. The management navigation reducer keeps the underlying destination separate from the inspected record.
+
+Record opening, closing and maximize/restore animate the mounted panel in every supported browser. They do not capture old/new copies of the background page. Document snapshots remain limited to theme changes and targeted saved/archived rows, preventing translucent dashboards and tables from appearing on top of one another during inspection.

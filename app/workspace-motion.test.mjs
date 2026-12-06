@@ -18,7 +18,7 @@ function environment({reduced=false,native=true,hidden=false}={}){
 
 test('rapid page/theme changes commit in order exactly once and superseded cleanup cannot clear a newer animation',async()=>{
  const e=environment(),updates=[];
- e.motion(()=>updates.push('drawer'),{kind:'drawer',direction:'back'});
+ e.motion(()=>updates.push('drawer'),{kind:'records',direction:'back'});
  assert.equal(e.root.dataset.motionDirection,'back');
  e.motion(()=>updates.push('theme'),{kind:'theme',origin:{getBoundingClientRect:()=>({left:10,top:20,width:40,height:40})}});
  assert.deepEqual(updates,['drawer']);assert.equal(e.transitions[0].skipped,true);
@@ -32,7 +32,7 @@ test('rapid page/theme changes commit in order exactly once and superseded clean
 test('nested drawer navigation uses its existing commit and does not start overlapping snapshots',()=>{
  const e=environment(),updates=[];
  e.motion(()=>{updates.push('close');e.motion(()=>updates.push('open'),{kind:'drawer'});},{kind:'drawer'});
- e.callbacks[0]();assert.deepEqual(updates,['close','open']);assert.equal(e.transitions.length,1);
+ assert.deepEqual(updates,['close','open']);assert.equal(e.transitions.length,0);
 });
 
 test('unsupported, hidden and reduced-motion environments preserve every action immediately',()=>{
@@ -42,7 +42,7 @@ test('unsupported, hidden and reduced-motion environments preserve every action 
   e.timers.forEach(fn=>fn());assert.equal(e.root.dataset.motion,undefined);
  }
  const e=environment();let updated=0;e.doc.startViewTransition=()=>{throw Error('Snapshot unavailable');};
- e.motion(()=>updated++,{kind:'drawer'});assert.equal(updated,1);assert.equal(e.root.dataset.motion,undefined);
+ e.motion(()=>updated++,{kind:'theme'});assert.equal(updated,1);assert.equal(e.root.dataset.motion,undefined);
 });
 
 test('fallback cleanup cannot remove an active transition, and server-side calls still update',()=>{
@@ -57,7 +57,7 @@ test('fallback cleanup cannot remove an active transition, and server-side calls
 
 test('native transitions mark entered surfaces so CSS does not replay after completion',async()=>{
  const e=environment(),surface={dataset:{}};e.doc.querySelectorAll=()=>[surface];
- let updated=0;e.motion(()=>updated++,{kind:'drawer'});e.callbacks[0]();
+ let updated=0;e.motion(()=>updated++,{kind:'records'});e.callbacks[0]();
  assert.equal(surface.dataset.motionEntered,'true');assert.equal(updated,1);
  e.transitions[0].finish();await Promise.resolve();assert.equal(e.root.dataset.motion,undefined);
  assert.equal(surface.dataset.motionEntered,'true');
@@ -144,24 +144,25 @@ test('saving and archiving snapshot only matching table rows and restore names/s
 });
 
 
-test('expanded close waits for restore to finish before removing the record',async()=>{
- const e=environment(),updates=[];
+test('expanded close restores the mounted panel before removal without snapshotting the page',async()=>{
+ const e=fallbackPanelEnvironment({native:true}),updates=[];
  const close=async()=>{
   await e.motion(()=>updates.push('restore'),{kind:'resize',direction:'back'});
   await e.motion(()=>updates.push('close'),{kind:'drawer',direction:'back'});
  };
  const closing=close();
- assert.equal(e.transitions.length,1);e.callbacks[0]();
+ assert.equal(e.transitions.length,0);assert.equal(e.animations.length,1);
  assert.deepEqual(updates,['restore']);
- e.transitions[0].finish();await Promise.resolve();await Promise.resolve();
- assert.equal(e.transitions.length,2);assert.deepEqual(updates,['restore']);
- e.callbacks[1]();assert.deepEqual(updates,['restore','close']);
- e.transitions[1].finish();await closing;
+ e.animations[0].finish();await Promise.resolve();await Promise.resolve();
+ assert.equal(e.animations.length,2);assert.deepEqual(updates,['restore']);
+ assert.equal(e.transitions.length,0);
+ e.animations[1].finish();await closing;
+ assert.deepEqual(updates,['restore','close']);
  assert.equal(e.root.dataset.motion,undefined);
 });
 
-function fallbackPanelEnvironment(){
- const e=environment({native:false}),animations=[];
+function fallbackPanelEnvironment({native=false}={}){
+ const e=environment({native}),animations=[];
  let bounds={left:600,top:12,width:580,height:776};
  const panel={dataset:{},style:{},getBoundingClientRect:()=>bounds,animate(frames,options){
   let finish,reject;const animation={frames,options,finished:new Promise((resolve,fail)=>{finish=resolve;reject=fail;}),finish,cancel(){reject(new Error('cancelled'));}};
@@ -175,9 +176,10 @@ test('without snapshots resize animates geometry and close keeps the panel mount
  const e=fallbackPanelEnvironment();
  const resize=e.motion(()=>e.setBounds({left:16,top:16,width:1168,height:768}),{kind:'resize'});
  assert.equal(e.animations[0].options.duration,320);
- assert.match(e.animations[0].frames[0].transform,/translate\(584px,-4px\) scale/);
+ assert.equal(e.animations[0].frames[0].left,'600px');assert.equal(e.animations[0].frames[0].width,'580px');
+ assert.equal(e.animations[0].frames[1].width,'1168px');assert.equal(e.animations[0].frames[0].transform,'none');
  e.animations[0].finish();await resize;
- assert.equal(e.animations[0].frames[0].transformOrigin,'top left');
+ assert.equal(e.panel.style.position,'');assert.equal(e.panel.style.width,'');
  let closed=false;const closing=e.motion(()=>{closed=true;},{kind:'drawer',direction:'back'});
  assert.equal(closed,false);assert.match(e.animations[1].frames.at(-1).transform,/translateX\(1208px\)/);
  e.animations[1].finish();await closing;
@@ -195,4 +197,15 @@ test('interrupted motion resolves waiters and reduced motion completes a close s
  await reduced.motion(()=>closed++,{kind:'resize'});
  await reduced.motion(()=>closed++,{kind:'drawer',direction:'back'});
  assert.equal(closed,3);assert.equal(reduced.transitions.length,0);
+});
+
+
+test('record opens animate only the mounted panel even when document snapshots are supported',async()=>{
+ const e=fallbackPanelEnvironment({native:true});let opened=0;
+ const done=e.motion(()=>opened++,{kind:'drawer'});
+ assert.equal(opened,1);assert.equal(e.transitions.length,0);
+ assert.equal(e.animations.length,1);assert.match(e.animations[0].frames[0].transform,/translateX/);
+ e.animations[0].finish();await done;
+ assert.equal(e.root.dataset.motion,undefined);
+ assert.equal(e.panel.dataset.motionEntered,'true');
 });
