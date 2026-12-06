@@ -7,6 +7,6 @@ export default function RecordRow({onOpen,children,className='',recordId,...prop
  return <tr {...props} data-record-id={recordId} data-motion-name={motionName} className={`record-row ${className}`} onClick={event=>{
   if(event.target.closest('button,a,input,select,textarea,label,summary,[role="button"],.actionwrap'))return;
   if(window.getSelection()?.toString())return;
-  event.stopPropagation();event.currentTarget.querySelector('button.record,button')?.focus({preventScroll:true});onOpen();
+  event.stopPropagation();onOpen();
  }}>{children}</tr>;
 }

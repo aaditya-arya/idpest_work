@@ -6,10 +6,10 @@ import {recordMotionRules} from './record-motion.mjs';
 export function createWorkspaceMotion({getDocument=()=>globalThis.document,getWindow=()=>globalThis.window,commit=flushSync}={}) {
  let active=null,inCommit=false;
  return function motion(update,{kind='page',direction='forward',origin,recordIds=[]}={}) {
-  if(inCommit){update();return;}
+  if(inCommit){update();return Promise.resolve();}
   if(active){active.apply();active.transition?.skipTransition();active.animation?.cancel();active.clean();active=null;}
   const doc=getDocument(),win=getWindow();
-  if(!doc||!win||doc.visibilityState==='hidden'||win.matchMedia('(prefers-reduced-motion: reduce)').matches){inCommit=true;try{commit(update);}finally{inCommit=false;}return;}
+  if(!doc||!win||doc.visibilityState==='hidden'||win.matchMedia('(prefers-reduced-motion: reduce)').matches){inCommit=true;try{commit(update);}finally{inCommit=false;}return Promise.resolve();}
   const root=doc.documentElement;
   let applied=false,native=false,recordStyle=null,previousRows=[];
   const targets=new Set(recordIds.filter(Boolean)),namedRows=new Map();
@@ -23,21 +23,25 @@ export function createWorkspaceMotion({getDocument=()=>globalThis.document,getWi
    return names;
   };
   const markEntered=()=>{for(const element of doc.querySelectorAll?.('.content,.master-view,.record-drawer.dialog,.record-tab-panel,.sidebar-theme-toggle>svg')||[])element.dataset.motionEntered='true';};
-  const entry={apply:()=>{if(!applied){applied=true;inCommit=true;try{commit(update);if(native){markEntered();if(kind==='records'){
+  let complete;const done=new Promise(resolve=>{complete=resolve;});
+  const entry={apply:()=>{if(!applied){applied=true;inCommit=true;try{commit(update);
+    // Pointer feedback belongs to its old control, never the newly opened view.
+    for(const ripple of doc.querySelectorAll?.('.water-surface')||[])ripple.remove?.();
+    if(native){markEntered();if(kind==='records'){
     const nextRows=prepareRows();
     if(doc.createElement){recordStyle=doc.createElement('style');recordStyle.textContent=recordMotionRules(previousRows,nextRows);doc.head.append(recordStyle);}
    }}}finally{inCommit=false;}}},clean:()=>{
    if(active!==entry)return;
    recordStyle?.remove();for(const [row,prior]of namedRows)row.style.viewTransitionName=prior;
    delete root.dataset.motion;delete root.dataset.motionDirection;delete root.dataset.motionFallback;
-   active=null;
+   active=null;complete();
   }};
   active=entry;root.dataset.motion=kind;root.dataset.motionDirection=direction;
   if(!['theme','drawer','records','resize'].includes(kind)){
    // No fullscreen snapshot, no sidebar remount, and no delayed navigation.
    root.dataset.motionFallback=kind;entry.apply();
    const surface=doc.querySelector?.(kind==='tab'?'.record-drawer .record-tab-panel':'.workspace-shell .content');
-   if(typeof surface?.animate!=='function'){win.setTimeout(entry.clean,320);return;}
+   if(typeof surface?.animate!=='function'){win.setTimeout(entry.clean,320);return done;}
    delete root.dataset.motionFallback;markEntered();
    const distance=kind==='role'?0:kind==='tab'?3:8;
    const transform=kind==='tab'?`translateY(${distance}px)`:`translateX(${direction==='back'?-distance:distance}px)`;
@@ -45,7 +49,7 @@ export function createWorkspaceMotion({getDocument=()=>globalThis.document,getWi
     entry.animation=surface.animate([{opacity:kind==='role'?.65:.78,transform},{opacity:1,transform:'none'}],{duration:kind==='tab'?180:kind==='role'?260:240,easing:'cubic-bezier(.22,.72,.18,1)'});
     entry.animation.finished.then(entry.clean,entry.clean);
    }catch{entry.clean();}
-   return;
+   return done;
   }
   if(kind==='theme'){
    const bounds=origin?.getBoundingClientRect?.();
@@ -55,8 +59,33 @@ export function createWorkspaceMotion({getDocument=()=>globalThis.document,getWi
    root.style.setProperty('--theme-radius',`${Math.ceil(Math.hypot(Math.max(x,win.innerWidth-x),Math.max(y,win.innerHeight-y)))+2}px`);
   }
   if(typeof doc.startViewTransition!=='function'){
-   root.dataset.motionFallback=kind;entry.apply();
-   win.setTimeout(entry.clean,660);return;
+   root.dataset.motionFallback=kind;
+   // Animate the mounted surface when snapshot transitions are unavailable.
+   // For close, commit removal only after the panel has left the viewport.
+   const surface=doc.querySelector?.('.record-drawer.dialog');
+   if(kind==='drawer'&&direction==='back'&&typeof surface?.animate==='function'){
+    markEntered();
+    try{
+     const distance=win.innerWidth-surface.getBoundingClientRect().left+24;
+     entry.animation=surface.animate([{transform:'none',opacity:1},{transform:'translateX(-12px)',opacity:1,offset:.15},{transform:`translateX(${distance}px)`,opacity:0}],{duration:280,easing:'cubic-bezier(.4,0,.6,1)',fill:'forwards'});
+     entry.animation.finished.then(()=>{entry.apply();entry.clean();},()=>{entry.apply();entry.clean();});
+    }catch{entry.apply();entry.clean();}
+    return done;
+   }
+   const before=kind==='resize'?surface?.getBoundingClientRect():null;
+   entry.apply();
+   const next=doc.querySelector?.('.record-drawer.dialog');
+   if(['resize','drawer'].includes(kind)&&typeof next?.animate==='function'){
+    markEntered();
+    const after=next.getBoundingClientRect();
+    const from=before?{transform:`translate(${before.left-after.left}px,${before.top-after.top}px) scale(${before.width/after.width},${before.height/after.height})`,opacity:1}:{transform:`translateX(${win.innerWidth-after.left+24}px)`,opacity:0};
+    try{
+     entry.animation=next.animate([{...from,transformOrigin:'top left'},{transform:'none',opacity:1,transformOrigin:'top left'}],{duration:kind==='resize'?320:340,easing:'cubic-bezier(.22,.72,.18,1)',composite:'replace'});
+     entry.animation.finished.then(entry.clean,entry.clean);
+    }catch{entry.clean();}
+    return done;
+   }
+   win.setTimeout(entry.clean,kind==='theme'?660:0);return done;
   }
   try{
    if(kind==='records')previousRows=prepareRows();
@@ -65,6 +94,7 @@ export function createWorkspaceMotion({getDocument=()=>globalThis.document,getWi
    entry.transition.updateCallbackDone.catch(()=>{});
    entry.transition.finished.then(entry.clean,entry.clean);
   }catch{native=false;entry.apply();entry.clean();}
+  return done;
  };
 }
 export const transitionWorkspace=createWorkspaceMotion();

@@ -62,7 +62,7 @@
 @keyframes workspace-view-out{to{opacity:0;transform:translate3d(calc(var(--motion-travel)*-.6),0,0)}}
 @keyframes workspace-view-in{from{opacity:0;transform:translate3d(var(--motion-travel),0,0)}to{opacity:1;transform:none}}
 @keyframes workspace-drawer-in{from{opacity:0;transform:translate3d(55px,0,0)}to{opacity:1;transform:none}}
-@keyframes workspace-drawer-out{to{opacity:0;transform:translate3d(55px,0,0)}}
+@keyframes workspace-drawer-out{15%{opacity:1;transform:translate3d(-12px,0,0)}to{opacity:0;transform:translate3d(calc(100% + 32px),0,0)}}
 @keyframes workspace-tab-out{to{opacity:0;transform:translateY(-5px)}}
 @keyframes workspace-tab-in{from{opacity:0;transform:translateY(7px)}to{opacity:1;transform:none}}
 @keyframes workspace-theme-reveal{from{clip-path:circle(0 at var(--theme-x) var(--theme-y))}to{clip-path:circle(var(--theme-radius) at var(--theme-x) var(--theme-y))}}
@@ -89,7 +89,15 @@
 @media(prefers-reduced-motion:reduce){::view-transition-group(*),::view-transition-old(*),::view-transition-new(*){animation:none!important}}
 
 /* Maximize/restore morphs the same dialog; it does not reopen the record. */
-:root[data-motion='resize']::view-transition-group(record-drawer){animation-duration:280ms;animation-timing-function:var(--motion-ease)}
+:root[data-motion='resize']::view-transition-group(record-drawer){animation-duration:320ms;animation-timing-function:var(--motion-ease)}
 :root[data-motion='resize']::view-transition-old(record-drawer){animation:record-row-change-out 160ms ease both;mix-blend-mode:normal}
 :root[data-motion='resize']::view-transition-new(record-drawer){animation:record-row-change-in 200ms ease both;mix-blend-mode:normal}
 :root[data-motion='resize']::view-transition-old(workspace-view),:root[data-motion='resize']::view-transition-new(workspace-view){animation:none}
+
+/* Pointer activation stays quiet; keyboard navigation keeps its focus indicator. */
+.record-row button:not(:focus-visible){outline:none}
+.record-row button:active{transform:none}
+
+/* Pointer clicks never leave keyboard outlines on restored record/card focus. */
+:root[data-input-modality='pointer'] :is(.workspace-shell,.overlay) :is(button,a,summary):focus{outline:none}
+:root[data-input-modality='pointer'] .record-row:has(button:focus-visible) .record:not(:hover){text-decoration:none}

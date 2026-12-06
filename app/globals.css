@@ -532,7 +532,8 @@ th{font-size:.9375rem;line-height:1.5}
 .sidebar-expanded .role-rail{width:240px}
 .sidebar-heading{display:flex;align-items:center;gap:12px;flex-shrink:0;padding-bottom:12px;border-bottom:1px solid #ffffff20;color:#e4e8d1;white-space:nowrap}
 .sidebar-heading>.sidebar-label{font-size:1rem;font-weight:600}
-.rail-scroll{min-height:0;overflow-y:auto;overflow-x:hidden;scrollbar-width:thin;scrollbar-color:#ffffff35 transparent;flex:1}
+.rail-scroll{min-height:0;overflow-y:auto;overflow-x:hidden;scrollbar-width:none;-ms-overflow-style:none;flex:1}
+.rail-scroll::-webkit-scrollbar{display:none;width:0;height:0}
 .role-rail nav{position:relative;isolation:isolate;display:flex;flex-direction:column;flex-wrap:nowrap;align-items:stretch;justify-content:flex-start;gap:8px;width:100%}
 .role-rail button{position:relative;z-index:1;width:100%;height:48px;min-height:48px;justify-content:flex-start;gap:13px;padding:0 13px;border:0;border-radius:16px;background:transparent;color:#e4e8d1;flex-shrink:0;font-size:1.0625rem;line-height:1.35;text-align:left;white-space:nowrap;transition:color 300ms,background-color 350ms,transform 450ms var(--water-spring)}
 .role-rail button:first-child{background:transparent}
@@ -738,7 +739,6 @@ th{font-size:.9375rem;line-height:1.5}
 .glance-card .glance-empty{font-size:1rem;line-height:1.6;padding:12px 0 18px;margin:0;opacity:.85}
 .glance-card .glance-all{display:flex;justify-content:space-between;gap:12px;align-items:center;width:100%;margin-top:auto;min-height:36px;padding:7px 14px;font-size:.875rem;border-top:1px solid color-mix(in srgb,currentColor 18%,transparent)}
 .glance-all>strong{font-size:.875rem;font-weight:600}
-.glance-card[data-selected="true"]{box-shadow:0 0 0 2px #e5ede1,0 0 0 4px #587763}
 .stock-glance{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));align-items:start;gap:5px;padding:8px 14px 18px}
 .stock-glance>button{display:flex;flex-direction:column;align-items:center;justify-content:flex-start;gap:6px;min-width:0;padding:8px 3px;border-radius:14px;border:1px solid #263b3525;background:#ffffff18;text-align:center}
 .stock-glance-name{font-size:.875rem;line-height:1.4;font-weight:600;min-height:40px;overflow-wrap:anywhere}
@@ -835,7 +835,7 @@ th{font-size:.9375rem;line-height:1.5}
 
 /* Equal row heights, quiet hover feedback and a glass navigation surface. */
 .workspace-shell .admin-master-layout.master-detail-layout{grid-template-columns:minmax(0,1fr)}
-.workspace-shell .glance-card:not([data-selected="true"]):hover{box-shadow:none;transform:none;filter:none}
+.workspace-shell .glance-card:hover{box-shadow:none;transform:none;filter:none}
 .workspace-shell :is(button,summary):hover,.overlay :is(button,summary):hover{box-shadow:none}
 .workspace-shell :is(tbody tr,.workspace-record-table tbody tr):hover,
 .workspace-shell .glance-card button:hover,
@@ -846,15 +846,16 @@ th{font-size:.9375rem;line-height:1.5}
 .role-rail :is(button,.sidebar-heading){color:#283e35}
 .role-rail button:hover{background:transparent}
 .role-rail .sidebar-toggle{background:#ffffff30}
-.role-rail nav>button.active{background:#dce8c6;color:#233c2b}
-.role-rail nav[data-glow="true"]>button.active{background:transparent}
+.role-rail nav>button.active,.role-rail nav[data-glow="true"]>button.active{background:#25483c;color:#f5f9ee;font-weight:600}
+.role-rail nav>button.active:before{content:'';position:absolute;left:4px;top:50%;width:3px;height:18px;transform:translateY(-50%);border-radius:4px;background:#c5dfa7}
+.role-rail nav>button.active>svg{stroke-width:2.4}
 .role-rail button:focus-visible{outline-color:#496e54}
 .role-rail :is(.sidebar-heading,.rail-search){border-color:#38563d26}
 .role-rail :is(.sidebar-role label>span,.sidebar-role small,.sidebar-shortcut){color:#48604e}
 .role-rail .sidebar-role select{background-color:#ffffff45;border-color:#38563d30;color:#283e35;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16'%3E%3Cpath d='m4 6 4 4 4-4' fill='none' stroke='%2348604e' stroke-width='1.5'/%3E%3C/svg%3E")}
 .role-rail .sidebar-shortcut kbd{border-color:#38563d30}
 .role-rail .theme-switch{background:#57725c50}
-.role-rail .rail-glow{background:linear-gradient(120deg,#f1f6dfdd,#dce8c6d9);box-shadow:inset 0 1px 0 #ffffff80}
+.role-rail .rail-glow{background:transparent;box-shadow:inset 0 0 0 1px #517c654d}
 
 /* Dedicated queue controls stay compact and readable beside the sidebar. */
 .table-filters{padding:16px 20px;border-bottom:1px solid var(--line)}
@@ -870,7 +871,7 @@ th{font-size:.9375rem;line-height:1.5}
 .table-filter-summary .textbutton{font-size:.875rem}
 .table-preview-caption{font-size:.875rem;color:var(--muted);padding:8px 20px;margin:0}
 .record-row,.glance-card{cursor:pointer}
-.record-row:focus-within .record{text-decoration:underline;text-underline-offset:4px}
+.record-row:has(button:focus-visible) .record{text-decoration:underline;text-underline-offset:4px}
 .workspace-record-table .record{max-inline-size:clamp(180px,26cqw,320px);overflow:hidden;text-overflow:ellipsis;display:block}
 .form-section-title{font-size:1.0625rem;font-weight:600;margin:6px 0 18px;padding-bottom:10px;border-bottom:1px solid var(--line)}
 .form-section-title:not(:first-child){margin-top:24px}

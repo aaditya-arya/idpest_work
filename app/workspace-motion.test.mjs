@@ -142,3 +142,57 @@ test('saving and archiving snapshot only matching table rows and restore names/s
  assert.equal(removed.style.viewTransitionName,'');assert.equal(inserted.style.viewTransitionName,'');
  assert.equal(e.root.dataset.motion,undefined);
 });
+
+
+test('expanded close waits for restore to finish before removing the record',async()=>{
+ const e=environment(),updates=[];
+ const close=async()=>{
+  await e.motion(()=>updates.push('restore'),{kind:'resize',direction:'back'});
+  await e.motion(()=>updates.push('close'),{kind:'drawer',direction:'back'});
+ };
+ const closing=close();
+ assert.equal(e.transitions.length,1);e.callbacks[0]();
+ assert.deepEqual(updates,['restore']);
+ e.transitions[0].finish();await Promise.resolve();await Promise.resolve();
+ assert.equal(e.transitions.length,2);assert.deepEqual(updates,['restore']);
+ e.callbacks[1]();assert.deepEqual(updates,['restore','close']);
+ e.transitions[1].finish();await closing;
+ assert.equal(e.root.dataset.motion,undefined);
+});
+
+function fallbackPanelEnvironment(){
+ const e=environment({native:false}),animations=[];
+ let bounds={left:600,top:12,width:580,height:776};
+ const panel={dataset:{},style:{},getBoundingClientRect:()=>bounds,animate(frames,options){
+  let finish,reject;const animation={frames,options,finished:new Promise((resolve,fail)=>{finish=resolve;reject=fail;}),finish,cancel(){reject(new Error('cancelled'));}};
+  animations.push(animation);return animation;
+ }};
+ e.doc.querySelector=()=>panel;e.doc.querySelectorAll=()=>[panel];
+ return {...e,panel,animations,setBounds:next=>{bounds=next;}};
+}
+
+test('without snapshots resize animates geometry and close keeps the panel mounted until offscreen',async()=>{
+ const e=fallbackPanelEnvironment();
+ const resize=e.motion(()=>e.setBounds({left:16,top:16,width:1168,height:768}),{kind:'resize'});
+ assert.equal(e.animations[0].options.duration,320);
+ assert.match(e.animations[0].frames[0].transform,/translate\(584px,-4px\) scale/);
+ e.animations[0].finish();await resize;
+ assert.equal(e.animations[0].frames[0].transformOrigin,'top left');
+ let closed=false;const closing=e.motion(()=>{closed=true;},{kind:'drawer',direction:'back'});
+ assert.equal(closed,false);assert.match(e.animations[1].frames.at(-1).transform,/translateX\(1208px\)/);
+ e.animations[1].finish();await closing;
+ assert.equal(closed,true);assert.equal(e.root.dataset.motion,undefined);
+});
+
+test('interrupted motion resolves waiters and reduced motion completes a close sequence immediately',async()=>{
+ const e=fallbackPanelEnvironment();let closed=0;
+ const closing=e.motion(()=>closed++,{kind:'drawer',direction:'back'});
+ const resize=e.motion(()=>{}, {kind:'resize'});
+ await closing;assert.equal(closed,1);
+ e.animations[1].finish();await resize;
+ assert.equal(closed,1);
+ const reduced=environment({reduced:true});
+ await reduced.motion(()=>closed++,{kind:'resize'});
+ await reduced.motion(()=>closed++,{kind:'drawer',direction:'back'});
+ assert.equal(closed,3);assert.equal(reduced.transitions.length,0);
+});

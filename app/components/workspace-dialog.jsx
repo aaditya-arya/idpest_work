@@ -13,15 +13,18 @@ export function formSnapshot(root) {
 
 export default function WorkspaceDialog({title,subtitle='Record workspace',wide,error,onClose,children,variant='drawer'}) {
   const box = useRef(null), original = useRef(null), keepEditing = useRef(null), pending = useRef(null);
-  const [confirm, setConfirm] = useState(false),[maximized,setMaximized]=useState(()=>{
-    try{return variant==='drawer'&&typeof window!=='undefined'&&window.sessionStorage.getItem('idpest-record-view')==='expanded';}catch{return false;}
-  });
+  const [confirm, setConfirm] = useState(false),[maximized,setMaximized]=useState(false);
+  const leaving=useRef(false),resizing=useRef(false),resizeTask=useRef(null),mounted=useRef(true),expanded=useRef(maximized);
+  expanded.current=maximized;
+  useEffect(()=>{mounted.current=true;return()=>{mounted.current=false;};},[]);
   const scrollPositions=useRef(null);
   const confirmRef = useRef(false);
   confirmRef.current = confirm;
   useLayoutEffect(() => {original.current = formSnapshot(box.current);}, []);
 
-  function toggleMaximized() {
+  async function toggleMaximized() {
+    if(leaving.current||resizing.current)return;
+    resizing.current=true;
     scrollPositions.current=[...box.current.querySelectorAll('.record-overview-scroll,.formbody,.drawer-form-content')].map(element=>{
       const bounds=element.getBoundingClientRect();
       const tabsHeight=element.querySelector('.record-tabs')?.getBoundingClientRect().height||0;
@@ -29,8 +32,8 @@ export default function WorkspaceDialog({title,subtitle='Record workspace',wide,
       return {element,top:element.scrollTop,left:element.scrollLeft,anchor,offset:anchor?anchor.getBoundingClientRect().top-bounds.top:0};
     });
     const next=!maximized;
-    try{window.sessionStorage.setItem('idpest-record-view',next?'expanded':'drawer');}catch{}
-    transitionWorkspace(()=>setMaximized(next),{kind:'resize'});
+    try{resizeTask.current=transitionWorkspace(()=>setMaximized(next),{kind:'resize'});await resizeTask.current;}
+    finally{resizing.current=false;}
   }
   useLayoutEffect(()=>{
     for(const {element,top,left,anchor,offset}of scrollPositions.current||[]){
@@ -41,10 +44,20 @@ export default function WorkspaceDialog({title,subtitle='Record workspace',wide,
     scrollPositions.current=null;
   },[maximized]);
 
+  async function leave(action) {
+    if(leaving.current)return;
+    leaving.current=true;
+    // Keep the same record mounted until it has folded back to the side.
+    if(resizing.current)await resizeTask.current;
+    if(!mounted.current)return;
+    if(expanded.current)await transitionWorkspace(()=>setMaximized(false),{kind:'resize',direction:'back'});
+    if(mounted.current)await transitionWorkspace(action,{kind:'drawer',direction:'back'});
+    leaving.current=false;
+  }
   function requestLeave(action = onClose) {
-    if (confirmRef.current) return;
+    if (confirmRef.current||leaving.current) return;
     if (formSnapshot(box.current) !== original.current) {pending.current = action; setConfirm(true);}
-    else transitionWorkspace(action,{kind:'drawer',direction:'back'});
+    else leave(action);
   }
   const closeRef = useRef(null);
   closeRef.current = () => requestLeave();
@@ -89,7 +102,7 @@ export default function WorkspaceDialog({title,subtitle='Record workspace',wide,
         <div className="drawer-scroll">{error && <div role="alert" className="error">{error}</div>}
         {children({onCancel: () => requestLeave(), onLeave: requestLeave})}</div>
       </div>
-      {confirm && <div className="unsaved-confirm" role="alertdialog" aria-modal="true" aria-labelledby="unsaved-title" aria-describedby="unsaved-message"><h2 id="unsaved-title">Discard unsaved changes?</h2><p id="unsaved-message">You have edited this form. Keep editing, or discard your changes and close it.</p><div className="actions"><button ref={keepEditing} className="primary" onClick={() => setConfirm(false)}>Keep editing</button><button onClick={() => {const action = pending.current; setConfirm(false); if(action)transitionWorkspace(action,{kind:'drawer',direction:'back'});}}>Discard changes</button></div></div>}
+      {confirm && <div className="unsaved-confirm" role="alertdialog" aria-modal="true" aria-labelledby="unsaved-title" aria-describedby="unsaved-message"><h2 id="unsaved-title">Discard unsaved changes?</h2><p id="unsaved-message">You have edited this form. Keep editing, or discard your changes and close it.</p><div className="actions"><button ref={keepEditing} className="primary" onClick={() => setConfirm(false)}>Keep editing</button><button onClick={() => {const action = pending.current; setConfirm(false); if(action)leave(action);}}>Discard changes</button></div></div>}
     </section>
   </div>;
   return typeof document==='undefined'?content:createPortal(content,document.body);

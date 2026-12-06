@@ -7,12 +7,21 @@ import {useEffect, useLayoutEffect, useRef, useState} from 'react';
 export function useFluidFeedback() {
   useEffect(() => {
     const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
+    // Restoring focus after a pointer-opened panel must not leave a keyboard ring.
+    // Keep focus itself intact so Tab and Escape still return to the record.
+    const root=document.documentElement;
+    const pointer=()=>{root.dataset.inputModality='pointer';};
+    const keyboard=event=>{if(!event.metaKey&&!event.ctrlKey&&!event.altKey)root.dataset.inputModality='keyboard';};
+    document.addEventListener('pointerdown',pointer,true);
+    document.addEventListener('keydown',keyboard,true);
     const layers = new Set();
     const clear = () => {layers.forEach(layer => layer.remove()); layers.clear();};
     const ripple = event => {
       if (reducedMotion.matches || event.button > 0 || (event.type === 'click' && event.detail !== 0)) return;
       const control = event.target.closest?.('button, summary, select, input[type="checkbox"]');
       if (!control || control.disabled || control.matches('.sidebar-theme-toggle') || !control.closest('.app, .overlay')) return;
+      // Record links open a new surface. A detached ripple would linger over the list.
+      if(control.closest('.record-row,.glance-preview,.drawer-heading-actions'))return;
       const bounds = control.getBoundingClientRect();
       if (!bounds.width || !bounds.height) return;
       const keyboard = event.type === 'click';
@@ -41,6 +50,9 @@ export function useFluidFeedback() {
     window.addEventListener('resize', clear);
     reducedMotion.addEventListener('change', onMotionChange);
     return () => {
+      document.removeEventListener('pointerdown',pointer,true);
+      document.removeEventListener('keydown',keyboard,true);
+      delete root.dataset.inputModality;
       document.removeEventListener('pointerdown', ripple);
       document.removeEventListener('click', ripple);
       window.removeEventListener('scroll', clear, true);
