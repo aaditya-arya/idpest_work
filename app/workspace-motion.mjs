@@ -33,7 +33,7 @@ export function createWorkspaceMotion({getDocument=()=>globalThis.document,getWi
    active=null;
   }};
   active=entry;root.dataset.motion=kind;root.dataset.motionDirection=direction;
-  if(!['theme','drawer','records'].includes(kind)){
+  if(!['theme','drawer','records','resize'].includes(kind)){
    // No fullscreen snapshot, no sidebar remount, and no delayed navigation.
    root.dataset.motionFallback=kind;entry.apply();
    const surface=doc.querySelector?.(kind==='tab'?'.record-drawer .record-tab-panel':'.workspace-shell .content');

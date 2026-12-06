@@ -1,4 +1,5 @@
 'use client';
+import {forwardRef} from 'react';
 import {ClipboardList,Check,Clock3,ArrowUpRight} from 'lucide-react';
 import FieldLabel from './field-label';
 
@@ -17,3 +18,8 @@ export function RecordProgress({steps,current}) {
 export function RecordNextStep({children}) {
  return <div className="record-next-step"><ArrowUpRight size={19}/><div><strong>Next step</strong><p>{children}</p></div></div>;
 }
+
+// The summary and details share one viewport; actions remain outside it.
+export const RecordScrollArea=forwardRef(function RecordScrollArea({children,...props},ref){
+ return <div ref={ref} className="record-overview-scroll" {...props}>{children}</div>;
+});

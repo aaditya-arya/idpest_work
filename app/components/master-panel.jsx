@@ -7,7 +7,7 @@ import {buildCalendarEvents} from '../management-calendar.mjs';
 import {day} from '../workspace-model.mjs';
 import {transitionWorkspace} from '../workspace-motion.mjs';
 import WorkspaceDialog from './workspace-dialog';
-import {RecordHero,RecordSection,RecordFields,RecordProgress,RecordNextStep} from './record-detail';
+import {RecordHero,RecordSection,RecordFields,RecordProgress,RecordNextStep,RecordScrollArea} from './record-detail';
 import BusinessCalendar from './business-calendar';
 import FieldLabel from './field-label';
 import GlanceCard from './glance-card';
@@ -72,12 +72,12 @@ export function ManagementRecordInfo({record,collectionId,onClose}) {
  const details=fields.filter(([label])=>![...schedule,...people].some(([name])=>name===label));
  const next=record.fields.find(([label])=>label==='Next step')?.[1];
  const progress=['Scheduled','In progress','Completed'];
- return <div className="record-detail-view"><div className="record-detail-body"><RecordHero reference={record.id} status={record.status} subtitle={COLLECTIONS[collectionId].title} amount={record.amount?rupees(record.amount):undefined} caption={collectionId==='payments'?'Outstanding amount':'Value'}/>{collectionId==='jobs'&&progress.includes(record.status)&&<RecordProgress steps={progress} current={progress.indexOf(record.status)}/>}</div><div className="record-tab-panel">
+ return <div className="record-detail-view"><RecordScrollArea><div className="record-detail-body"><RecordHero reference={record.id} status={record.status} subtitle={COLLECTIONS[collectionId].title} amount={record.amount?rupees(record.amount):undefined} caption={collectionId==='payments'?'Outstanding amount':'Value'}/>{collectionId==='jobs'&&progress.includes(record.status)&&<RecordProgress steps={progress} current={progress.indexOf(record.status)}/>}</div><div className="record-tab-panel">
  {details.length>0&&<RecordSection title={collectionId==='stock'?'Stock details':collectionId==='payments'?'Payment details':collectionId==='people'?'Staff profile':'Record details'}><RecordFields fields={details}/></RecordSection>}
  {schedule.length>0&&<RecordSection title={collectionId==='jobs'?'Schedule & location':'Dates & location'}><RecordFields fields={schedule}/></RecordSection>}
  {people.length>0&&<RecordSection title={collectionId==='jobs'?'Assignment':collectionId==='purchases'?'Supplier':'People & responsibility'}><RecordFields fields={people}/></RecordSection>}
  {next&&<RecordNextStep>{next}</RecordNextStep>}
- </div><div className="formfooter drawer-actionbar"><button type="button" onClick={onClose}>Close</button></div></div>;
+ </div></RecordScrollArea><div className="formfooter drawer-actionbar"><button type="button" onClick={onClose}>Close</button></div></div>;
 }
 
 export function ManagementDetail({selection,onNavigate,onSelect}) {

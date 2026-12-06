@@ -1,6 +1,6 @@
 'use client';
 import React, {useEffect, useLayoutEffect, useRef, useState} from 'react';
-import {X,PanelRight} from 'lucide-react';
+import {X,PanelRight,Maximize2,Minimize2} from 'lucide-react';
 import {transitionWorkspace} from '../workspace-motion.mjs';
 import {createPortal} from 'react-dom';
 
@@ -13,10 +13,33 @@ export function formSnapshot(root) {
 
 export default function WorkspaceDialog({title,subtitle='Record workspace',wide,error,onClose,children,variant='drawer'}) {
   const box = useRef(null), original = useRef(null), keepEditing = useRef(null), pending = useRef(null);
-  const [confirm, setConfirm] = useState(false);
+  const [confirm, setConfirm] = useState(false),[maximized,setMaximized]=useState(()=>{
+    try{return variant==='drawer'&&typeof window!=='undefined'&&window.sessionStorage.getItem('idpest-record-view')==='expanded';}catch{return false;}
+  });
+  const scrollPositions=useRef(null);
   const confirmRef = useRef(false);
   confirmRef.current = confirm;
   useLayoutEffect(() => {original.current = formSnapshot(box.current);}, []);
+
+  function toggleMaximized() {
+    scrollPositions.current=[...box.current.querySelectorAll('.record-overview-scroll,.formbody,.drawer-form-content')].map(element=>{
+      const bounds=element.getBoundingClientRect();
+      const tabsHeight=element.querySelector('.record-tabs')?.getBoundingClientRect().height||0;
+      const anchor=element.scrollTop>0?[...element.querySelectorAll('.record-section,.form-section-title,label')].find(item=>{const rect=item.getBoundingClientRect();return rect.bottom>bounds.top+tabsHeight+2&&rect.top<bounds.bottom;}):null;
+      return {element,top:element.scrollTop,left:element.scrollLeft,anchor,offset:anchor?anchor.getBoundingClientRect().top-bounds.top:0};
+    });
+    const next=!maximized;
+    try{window.sessionStorage.setItem('idpest-record-view',next?'expanded':'drawer');}catch{}
+    transitionWorkspace(()=>setMaximized(next),{kind:'resize'});
+  }
+  useLayoutEffect(()=>{
+    for(const {element,top,left,anchor,offset}of scrollPositions.current||[]){
+      if(!element.isConnected)continue;
+      element.scrollLeft=left;
+      element.scrollTop=anchor?.isConnected?element.scrollTop+anchor.getBoundingClientRect().top-element.getBoundingClientRect().top-offset:top;
+    }
+    scrollPositions.current=null;
+  },[maximized]);
 
   function requestLeave(action = onClose) {
     if (confirmRef.current) return;
@@ -59,10 +82,10 @@ export default function WorkspaceDialog({title,subtitle='Record workspace',wide,
     else if (editedFocus.current?.isConnected) editedFocus.current.focus();
   }, [confirm]);
 
-  const content=<div className={`overlay ${variant==='drawer'?'drawer-overlay':'confirmation-overlay'}`} onClick={() => requestLeave()}>
-    <section ref={box} tabIndex={-1} className={`dialog ${variant==='drawer'?'record-drawer':'confirmation-dialog'}${wide ? ' wide' : ''}`} role="dialog" aria-modal="true" aria-label={confirm ? 'Discard unsaved changes?' : title} onClick={event => event.stopPropagation()}>
+  const content=<div className={`overlay ${variant==='drawer'?'drawer-overlay':'confirmation-overlay'}${maximized?' is-maximized':''}`} onClick={() => requestLeave()}>
+    <section ref={box} tabIndex={-1} className={`dialog ${variant==='drawer'?'record-drawer':'confirmation-dialog'}${wide ? ' wide' : ''}${maximized?' is-maximized':''}`} role="dialog" aria-modal="true" aria-label={confirm ? 'Discard unsaved changes?' : title} onClick={event => event.stopPropagation()}>
       <div className="dialog-content" hidden={confirm}>
-        <div className="panelhead drawer-heading"><div><span className="drawer-context"><PanelRight size={15}/>{subtitle}</span><h2>{title}</h2></div><button className="icon" aria-label="Close dialog" onClick={() => requestLeave()}><X/></button></div>
+        <div className="panelhead drawer-heading"><div><span className="drawer-context"><PanelRight size={15}/>{subtitle}</span><h2>{title}</h2></div><div className="drawer-heading-actions">{variant==='drawer'&&<button type="button" className="icon" aria-label={maximized?'Restore side panel':'Maximize details'} title={maximized?'Restore side panel':'Maximize details'} aria-pressed={maximized} onClick={toggleMaximized}>{maximized?<Minimize2 size={19}/>:<Maximize2 size={19}/>}</button>}<button type="button" className="icon" aria-label="Close dialog" onClick={() => requestLeave()}><X/></button></div></div>
         <div className="drawer-scroll">{error && <div role="alert" className="error">{error}</div>}
         {children({onCancel: () => requestLeave(), onLeave: requestLeave})}</div>
       </div>

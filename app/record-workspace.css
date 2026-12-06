@@ -144,3 +144,27 @@
 @media(max-height:650px){.record-drawer .drawer-heading{min-height:72px;padding-top:12px;padding-bottom:12px}.record-detail-view>.record-detail-body{padding-top:14px}.record-hero{margin-bottom:12px}.record-progress{margin-bottom:12px}.record-ownership{margin-bottom:12px}}
 @media(prefers-reduced-motion:reduce){.record-drawer.dialog,.drawer-overlay{animation:none;transition:none}}
 @media print{:root,:root[data-theme="dark"]{--drawer-surface:#fff;--drawer-header:#fff;--drawer-soft:#f1f5ef;--drawer-next:#f1f5ef;--drawer-border:#ccc}.drawer-overlay{position:static;display:block;padding:0;background:white}.record-drawer.dialog,.record-drawer.dialog.wide{display:block;width:100%;height:auto;max-width:none;max-height:none;border:0;box-shadow:none;overflow:visible;animation:none}.record-drawer :is(.dialog-content,.drawer-scroll,.record-detail-view,.record-tab-panel,.drawer-form-content){display:block;height:auto;overflow:visible}.record-drawer :is(.drawer-heading,.record-tabs,.formfooter){display:none!important}}
+
+/* Details scroll from beneath the title, rather than beneath a large summary. */
+.record-drawer .drawer-heading-actions{display:flex;align-items:center;gap:8px;flex-shrink:0}
+.record-drawer .drawer-heading>div:first-child{flex:1}
+.record-drawer .record-overview-scroll{position:relative;flex:1;min-height:0;overflow-y:auto;overflow-x:hidden;overscroll-behavior:contain;scrollbar-gutter:stable;scrollbar-width:auto;scrollbar-color:#78958988 transparent}
+.record-overview-scroll>.record-detail-body{padding:20px 22px 0}
+.record-overview-scroll>.record-tab-panel{flex:none;overflow:visible;min-height:auto}
+.record-overview-scroll>.record-tabs{position:sticky;top:0;z-index:2;background:var(--drawer-surface)}
+.record-drawer :is(.record-overview-scroll,.formbody,.drawer-form-content)::-webkit-scrollbar{width:10px}
+.record-drawer :is(.record-overview-scroll,.formbody,.drawer-form-content)::-webkit-scrollbar-thumb{background:#78958988;border:2px solid transparent;background-clip:padding-box;border-radius:12px}
+.drawer-overlay.is-maximized{justify-content:center;padding:16px}
+.record-drawer.dialog.is-maximized,.record-drawer.dialog.wide.is-maximized{width:min(1480px,calc(100vw - 32px));max-width:calc(100vw - 32px);height:100%;border-radius:20px}
+.record-drawer.is-maximized .drawer-heading,.record-drawer.is-maximized .formfooter{padding-left:28px;padding-right:28px}
+.record-drawer.is-maximized .record-overview-scroll>.record-detail-body{padding:22px 28px 0}
+.record-drawer.is-maximized .record-tabs{padding-left:28px;padding-right:28px}
+.record-drawer.is-maximized .record-tab-panel{padding:24px 28px}
+.record-drawer.is-maximized .formbody{padding:26px 28px}
+@media(min-width:1150px){
+ .record-drawer.is-maximized .record-tab-panel[data-view='details']{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));column-gap:36px;row-gap:24px;align-items:start}
+ .record-drawer.is-maximized .record-tab-panel[data-view='details']>.record-section{margin:0;min-width:0}
+ .record-drawer.is-maximized .record-tab-panel[data-view='details']>:not(.record-section){grid-column:1/-1}
+}
+@media(max-width:1100px){.drawer-overlay.is-maximized{padding:10px}.record-drawer.dialog.is-maximized,.record-drawer.dialog.wide.is-maximized{width:calc(100vw - 20px);max-width:calc(100vw - 20px)}}
+@media print{.record-drawer .record-overview-scroll{display:block;overflow:visible;height:auto}.record-drawer.is-maximized .record-tab-panel[data-view='details']{display:block}}
