@@ -3,6 +3,8 @@ import WorkspaceSelect from './workspace-select';
 import {useState} from 'react';
 import ServiceFields from './service-fields';
 import {isContainerService,serviceLabel} from '../service-catalog.mjs';
+import {isFumigation,createFumigationDraft,sixMonthsFrom,quotationTotals,quotationMoney} from '../fumigation-quotation.mjs';
+import {FumigationQuotationEditor,FumigationQuotationPreview} from './fumigation-quotation';
 import EditableLeadDropdown from './editable-lead-dropdown';
 import {LEAD_SOURCES,LEAD_TYPES} from '../lead-classification.mjs';
 import WorkspaceRecordTable from './workspace-record-table';
@@ -83,6 +85,18 @@ export function LeadFields({lead,sales=false}){
 
 export function QuotationFields({lead,owner}){
  const [selection,setSelection]=useState({service:lead.service||'',serviceVariant:lead.serviceVariant||''});
+ const [draft,setDraft]=useState(()=>createFumigationDraft(lead)),[draftTouched,setDraftTouched]=useState(false);
+ const [discount,setDiscount]=useState(lead.quote?.discount||0),[expiry,setExpiry]=useState(lead.quote?.expiry||(isFumigation(lead)?sixMonthsFrom(day()):day(7))),[expiryTouched,setExpiryTouched]=useState(false);
+ const [scope,setScope]=useState(lead.quote?.scope||lead.notes||serviceLabel(lead)),[address,setAddress]=useState(lead.quote?.recipient?.address||lead.address||'');
+ const fumigation=isFumigation(selection);
  const container=isContainerService(selection)||(!selection.service&&lead.siteType==='Container');
- return <><h3 className="form-section-title">Quotation details</h3><div className="formgrid"><label><FieldLabel label="Quotation amount (₹)"/><input name="amount" type="number" min="1" required defaultValue={lead.quote?.amount||lead.value||''}/></label><label><FieldLabel label="Discount (%)"/><input name="discount" type="number" min="0" max="100" step="0.1" required defaultValue={lead.quote?.discount||0}/></label><label><FieldLabel label="Valid until"/><input name="expiry" type="date" min={day()} required defaultValue={lead.quote?.expiry||day(7)}/></label>{container&&<label><FieldLabel label="Number of containers"/><input name="quantity" type="number" min="1" step="1" defaultValue={lead.quantity}/></label>}</div><ServiceFields record={lead} onChange={setSelection}/><label><FieldLabel label="Work to be quoted"/><textarea name="scope" required defaultValue={lead.quote?.scope||lead.notes||serviceLabel(lead)}/></label><label><FieldLabel label="Service address"/><textarea name="address" defaultValue={lead.address}/></label><p>Discounts above 10% need Sales Manager approval.</p><small>Sales owner: {owner}</small></>;
+ const changeService=value=>{setSelection(value);if(!draftTouched&&!lead.quote?.fumigation)setDraft(createFumigationDraft({...lead,...value,quote:null}));if(!expiryTouched&&!lead.quote)setExpiry(isFumigation(value)?sixMonthsFrom(day()):day(7));};
+ const previewQuote={...lead.quote,fumigation:draft,discount:Number(discount),amount:quotationTotals(draft).subtotal,expiry,scope,status:'Draft',recipient:{...lead,address}};
+ return <><h3 className="form-section-title">Quotation details</h3><ServiceFields record={lead} onChange={changeService}/>
+  {fumigation&&<p className="quotation-format-hint"><strong>Fumigation format selected</strong>Complete the service lines below. Rates are entered manually.</p>}
+  {fumigation&&lead.quote&&!lead.quote.fumigation&&<p className="form-intro">Existing quotation: {quotationMoney(lead.quote.amount)} before discount. Enter its line rates to save it in this format. Cancel keeps the existing quotation.</p>}
+  <div className="formgrid">{!fumigation&&<label><FieldLabel label="Quotation amount (₹)"/><input name="amount" type="number" min="1" required defaultValue={lead.quote?.amount||lead.value||''}/></label>}<label><FieldLabel label="Discount (%)"/><input name="discount" type="number" min="0" max="100" step="0.1" required value={discount} onChange={event=>setDiscount(event.target.value)}/></label><label><FieldLabel label="Valid until"/><input name="expiry" type="date" min={day()} required value={expiry} onChange={event=>{setExpiry(event.target.value);setExpiryTouched(true);}}/></label>{!fumigation&&container&&<label><FieldLabel label="Number of containers"/><input name="quantity" type="number" min="1" step="1" defaultValue={lead.quantity}/></label>}</div>
+  <label><FieldLabel label="Work to be quoted"/><textarea name="scope" required value={scope} onChange={event=>setScope(event.target.value)}/></label><label><FieldLabel label="Service address"/><textarea name="address" required={fumigation} value={address} onChange={event=>setAddress(event.target.value)}/></label>
+  {fumigation&&<FumigationQuotationEditor draft={draft} onChange={value=>{setDraft(value);setDraftTouched(true);}} discount={discount} preview={<FumigationQuotationPreview lead={lead} quote={previewQuote} owner={owner}/>}/>}
+  <p>Discounts above 10% need Sales Manager approval.</p><small>Sales owner: {owner}</small></>;
 }

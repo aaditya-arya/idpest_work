@@ -1,5 +1,6 @@
 import {serviceValues,isContainerService,serviceLabel} from './service-catalog.mjs';
 import {CUSTOMER_TYPES,customerType} from './customer-type.mjs';
+import {isFumigation,parseFumigationQuotation,quotationTotals} from './fumigation-quotation.mjs';
 export const ROLES=['Admin','CRM Manager','CRM Executive','Sales Manager','Sales Executive'];
 export const STAGES=['New','Contacted','Qualified','Handed off','Lost'];
 export const FIELDS={customer:'Customer name',phone:'Phone',source:'Source'};
@@ -48,7 +49,7 @@ export const can=(s,u,cap)=>!!s.permissions[u.role]?.[cap];
 export function visible(s,u,l){if(u.role==='Admin')return true;if(u.role==='CRM Executive')return l.owner===u.id;if(u.role==='CRM Manager')return l.team===u.team;if(u.role==='Sales Executive')return l.stage==='Handed off'&&l.salesOwner===u.id;return l.stage==='Handed off'&&l.team===u.team;}
 export const handoffFields=()=>FIELDS;
 export const missing=l=>Object.entries(handoffFields(l)).filter(([k])=>['area','quantity'].includes(k)?!(Number(l[k])>0):!String(l[k]||'').trim()).map(([,v])=>v);
-export const net=l=>l.quote?l.quote.amount*(1-l.quote.discount/100):0;
+export const net=l=>l.quote?(l.quote.fumigation?quotationTotals(l.quote.fumigation,l.quote.discount).total:l.quote.amount*(1-l.quote.discount/100)):0;
 export function reason(s,u,cap,l,action=''){
  if(!can(s,u,cap))return ({intake:'Only CRM staff or Admin can capture and review enquiries',approve:'Only Sales Manager can approve discounts above 10%',users:'Only Admin can manage users and permissions',reopen:'Only CRM Manager or Admin can reopen a handed-off lead',assign:'Only managers or Admin can reassign owners',quote:'Only Sales Executive or Sales Manager can create quotations',archive:'Only Admin can archive or restore records',create:'Only CRM roles or Admin can create leads',edit:'Only CRM roles or Admin can edit open leads',salesEdit:'Only Sales staff can update handed-off lead details',handoff:'Only CRM roles or Admin can hand off leads'}[cap])+' (current permissions).';
  if(!l)return '';
@@ -117,14 +118,22 @@ export function apply(state,action,p={}){
  else if(action==='archive'){if(!p.reason?.trim())return deny('Enter an archive or restore reason.');l.deleted=!l.deleted;log(s,u,l.deleted?'Lead archived':'Lead restored',l,p.reason);}
  else if(action==='lost'){if(!p.reason?.trim())return deny('Enter the lost reason.');l.stage='Lost';l.lostReason=p.reason;log(s,u,'Lead marked lost',l,p.reason);}
  else if(action==='visit'){if(!p.visit)return deny('Select a visit date and time.');l.visit=p.visit;l.visitNotes=p.notes||'';log(s,u,'Visit scheduled',l,p.visit);}
- else if(action==='quote'){const amount=Number(p.amount),discount=Number(p.discount);if(!(amount>0)||!Number.isFinite(amount)||!Number.isFinite(discount)||discount<0||discount>100||!p.scope?.trim()||!p.expiry||p.expiry<day())return deny('Enter amount, scope, discount from 0–100%, and a valid future expiry date.');if(p.quantity!==undefined&&p.quantity!==''&&(!Number.isInteger(Number(p.quantity))||Number(p.quantity)<1))return deny('Enter a positive whole number of containers.');
+ else if(action==='quote'){
+  let amount=Number(p.amount),fumigation;const discount=Number(p.discount);
+  if(p.fumigationQuotation!==undefined){
+   if(!isFumigation(serviceValues(l,p)))return deny('The Fumigation format is only available for fumigation services.');
+   const parsed=parseFumigationQuotation(p.fumigationQuotation);if(parsed.error)return deny(parsed.error);fumigation=parsed.draft;amount=parsed.amount;
+   if(!String(p.address??l.address??'').trim())return deny('Enter the service address for this quotation.');
+  }
+  if(!(amount>0)||!Number.isFinite(amount)||!Number.isFinite(discount)||discount<0||discount>100||!p.scope?.trim()||!/^\d{4}-\d{2}-\d{2}$/.test(p.expiry||'')||!Number.isFinite(Date.parse(p.expiry))||new Date(p.expiry).toISOString().slice(0,10)!==p.expiry||p.expiry<day())return deny('Enter amount, scope, discount from 0–100%, and a valid future expiry date.');if(p.quantity!==undefined&&p.quantity!==''&&(!Number.isInteger(Number(p.quantity))||Number(p.quantity)<1))return deny('Enter a positive whole number of containers.');
   if(p.service!==undefined||p.serviceVariant!==undefined){Object.assign(l,serviceValues(l,p));if(l.siteType==='Container'&&!isContainerService(l)){l.siteType='Other';l.quantity='';}const enquiry=s.enquiries.find(e=>e.id===l.enquiryId||e.leadId===l.id);if(enquiry)Object.assign(enquiry,serviceValues(l));}if(p.address!==undefined)l.address=String(p.address).trim();if(p.quantity!==undefined&&p.quantity!==''){l.quantity=Number(p.quantity);l.siteType='Container';}
-  l.quote={amount,discount,scope:p.scope,expiry:p.expiry,status:discount>10?'Pending approval':'Draft'};log(s,u,'Quotation saved',l,`₹${net(l).toLocaleString('en-IN')} after ${discount}% discount; ${l.quote.status}`);}
+  const document=fumigation?{fumigation,number:l.quote?.number||`FQ-${String(s.audit.filter(event=>event.action==='Quotation saved').length+1).padStart(4,'0')}`,issuedOn:l.quote?.issuedOn||day(),recipient:{customer:l.customer,contact:l.contact,phone:l.phone,email:l.email||'',address:l.address,onBehalf:l.onBehalf}}:{};
+  l.quote={amount,discount,scope:p.scope.trim(),expiry:p.expiry,status:discount>10?'Pending approval':'Draft',...document};log(s,u,'Quotation saved',l,`₹${net(l).toLocaleString('en-IN')} after ${discount}% discount; ${l.quote.status}`);}
  else if(action==='approve'){l.quote.status='Draft';l.quote.approvedBy=u.name;log(s,u,'Discount approved',l,`${l.quote.discount}% approved by ${u.name}`);}
  else if(action==='send'){if(l.quote?.status!=='Draft')return deny('Only a draft with all required approvals can be sent.');l.quote.status='Awaiting customer';log(s,u,'Quotation marked sent',l);}
  else if(action==='accept'){
   l.quote.status='Accepted';l.quote.acceptedAt=new Date().toISOString();log(s,u,'Customer approval recorded',l);
-  s.orders??=[];const order={id:crypto.randomUUID(),number:`SO-${String(s.orders.length+1).padStart(4,'0')}`,leadId:l.id,enquiryId:l.enquiryId||null,caseId:l.caseId||null,customer:l.customer,onBehalf:l.onBehalf||null,company:l.company||'',contact:l.contact,phone:l.phone,email:l.email||'',address:l.address,...serviceValues(l),quantity:Number(l.quantity)||null,unit:isContainerService(l)||l.siteType==='Container'?'containers':'site',value:net(l),scope:l.quote.scope,team:l.team,salesOwner:l.salesOwner,createdAt:new Date().toISOString(),status:'Awaiting Operations'};s.orders.push(order);l.orderId=order.id;log(s,u,'Service order transferred to Operations',l,`${order.number} · ${order.quantity?`${order.quantity} ${order.unit}`:order.service} · ${order.address}`);
+  s.orders??=[];const order={id:crypto.randomUUID(),number:`SO-${String(s.orders.length+1).padStart(4,'0')}`,leadId:l.id,enquiryId:l.enquiryId||null,caseId:l.caseId||null,customer:l.customer,onBehalf:l.onBehalf||null,company:l.company||'',contact:l.contact,phone:l.phone,email:l.email||'',address:l.address,...serviceValues(l),quantity:Number(l.quantity)||null,unit:isContainerService(l)||l.siteType==='Container'?'containers':'site',value:net(l),scope:l.quote.scope,quotation:structuredClone(l.quote),team:l.team,salesOwner:l.salesOwner,createdAt:new Date().toISOString(),status:'Awaiting Operations'};s.orders.push(order);l.orderId=order.id;log(s,u,'Service order transferred to Operations',l,`${order.number} · ${order.quantity?`${order.quantity} ${order.unit}`:order.service} · ${order.address}`);
  }
  return {state:s,id:l?.id};
 }
