@@ -7,9 +7,9 @@ import {quotationPreviewDraft} from './quotation-preview.mjs';
 
 export const QUOTATION_ASSETS=['Carlito-Regular.ttf','Carlito-Bold.ttf','detailed-cover.png','detailed-footer.png','company-profile.png','detailed-header.png','exporter-header.png','exporter-rail.png','detailed-signature.png','exporter-signature.png'];
 const assetCache=new Map();
-export async function loadQuotationAssets(){
- return Object.fromEntries(await Promise.all(QUOTATION_ASSETS.map(async name=>{
-  if(!assetCache.has(name))assetCache.set(name,fetch(`/quotation-assets/${name}`).then(response=>{if(!response.ok)throw Error('The company quotation artwork could not be loaded. Please try again.');return response.arrayBuffer();}).catch(error=>{assetCache.delete(name);throw error;}));
+export async function loadQuotationAssets(names=QUOTATION_ASSETS){
+ return Object.fromEntries(await Promise.all(names.map(async name=>{
+  if(!assetCache.has(name))assetCache.set(name,fetch(`/quotation-assets/${name}`,{signal:AbortSignal.timeout(10000)}).then(response=>{if(!response.ok)throw Error('The company quotation artwork could not be loaded. Please try again.');return response.arrayBuffer();}).catch(error=>{assetCache.delete(name);throw error;}));
   return [name,await assetCache.get(name)];
  })));
 }
@@ -24,12 +24,13 @@ export async function createPestQuotationPDF({quote,assets,preview=false,onSecti
  const draft=alignPestTerms(parsed.draft,quote);
  if(!Number.isFinite(Number(quote.amount))||Math.abs(Number(quote.amount)-parsed.amount)>.01)throw Error('The quotation total no longer matches its treatment charges. Save the quotation again.');
  if(!Number.isFinite(Number(quote.discount))||Number(quote.discount)<0||Number(quote.discount)>100||!Number.isFinite(Number(quote.extraCharges||0))||Number(quote.extraCharges||0)<0||quote.taxPercent!==null&&quote.taxPercent!==undefined&&(!Number.isFinite(Number(quote.taxPercent))||Number(quote.taxPercent)<0||Number(quote.taxPercent)>100))throw Error('Check the discount, tax and additional charges before downloading.');
- assets??=await loadQuotationAssets();
+ const imageNames=draft.format==='detailed'?['detailed-cover.png','detailed-footer.png','company-profile.png','detailed-header.png','detailed-signature.png']:['exporter-header.png','exporter-rail.png','exporter-signature.png'];
+ assets??=await loadQuotationAssets(['Carlito-Regular.ttf','Carlito-Bold.ttf',...imageNames]);
  const pdf=await PDFDocument.create();pdf.registerFontkit(fontkit);
  // Keep complete font glyph tables: Carlito subsetting can produce missing
  // painted glyphs even when extracted PDF text is correct.
  const fontOptions={subset:false,features:{liga:false,clig:false,rlig:false,calt:false}},regular=await pdf.embedFont(assets['Carlito-Regular.ttf'],fontOptions),bold=await pdf.embedFont(assets['Carlito-Bold.ttf'],fontOptions);
- const images=Object.fromEntries(await Promise.all(QUOTATION_ASSETS.filter(name=>name.endsWith('.png')).map(async name=>[name,await pdf.embedPng(assets[name])])));
+ const images=Object.fromEntries(await Promise.all(imageNames.map(async name=>[name,await pdf.embedPng(assets[name])])));
  const detailed=draft.format==='detailed',W=detailed?595.32:595.44,H=detailed?841.92:841.68,left=detailed?43.7:45,right=548,bottom=780,base=detailed?12:10,spacing=detailed?14.65:12.2;
  const allowed=new Set(regular.getCharacterSet()),clean=value=>String(value??'').replace(/\r\n?/g,'\n').replace(/\t/g,'  ');
  function check(text){for(const char of text)if(char!=='\n'&&!allowed.has(char.codePointAt(0)))throw Error(`The PDF font cannot render “${char}”. Update that character before downloading.`);return text;}

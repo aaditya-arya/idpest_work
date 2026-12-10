@@ -18,5 +18,6 @@ import './quotation-studio.css';
 import './report-library.css';
 import './workspace-date.css';
 import './crm-profile-polish.css';
+import './sales-lead-profile.css';
 export const metadata: Metadata = { title:'ID Pest | Business workspace', description:'Connected enquiry intake, CRM, Sales and Operations handoffs.' };
 export default function RootLayout({children}:Readonly<{children:React.ReactNode}>){return <html lang="en" suppressHydrationWarning><head><script src="/workspace-theme.js"/></head><body>{children}</body></html>}

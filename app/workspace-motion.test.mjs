@@ -226,3 +226,9 @@ test('resizing interpolates corner radius and an interrupted resize restores lay
  e.callbacks[0]();e.transitions[0].finish();await theme;
  assert.equal(e.root.dataset.motion,undefined);
 });
+
+
+test('finishing a drawer close cancels its forwards fill so a reused panel cannot stay invisible',async()=>{
+ const e=fallbackPanelEnvironment();let cancels=0,reopened=false;const animate=e.panel.animate;e.panel.animate=(frames,options)=>{const animation=animate(frames,options),cancel=animation.cancel;animation.cancel=()=>{cancels++;cancel();};return animation;};
+ const closing=e.motion(()=>{reopened=true;},{kind:'drawer',direction:'back'});assert.equal(reopened,false);e.animations[0].finish();await closing;assert.equal(reopened,true);assert.equal(cancels,1);assert.equal(e.root.dataset.motion,undefined);
+});

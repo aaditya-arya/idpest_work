@@ -2,7 +2,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {seed,apply,current,migrateWorkspace,visibleEnquiry,day,net} from './workspace-model.mjs';
 import {navigationFor,startPage} from './workspace-navigation.mjs';
-import {SALES_NAV,salesData,opportunityStage} from './sales-domain.mjs';
+import {SALES_NAV,salesData,opportunityStage,salesProgressStage} from './sales-domain.mjs';
+import {crmData} from './crm-domain.mjs';
 import {commercialTotals,applicableRates} from './sales-pricing.mjs';
 import {createFumigationDraft} from './fumigation-quotation.mjs';
 const sales=()=>({...seed(),active:'se'});
@@ -74,4 +75,21 @@ test('active agreement snapshots retain contracted prices even after the service
 test('rejected quotations require a revision and expired proposals cannot be accepted or sent',()=>{
  let s=sales(),id='L1005';s=run(s,'salesQuoteOutcome',{id,status:'Rejected',reason:'Customer changed schedule'}).state;assert.equal(s.leads.find(l=>l.id===id).quote.status,'Rejected');assert.match(apply(s,'accept',{id}).error,/before recording/);assert.match(apply(s,'quote',{id,amount:100,discount:0,scope:'Changed',expiry:day(2)}).error,/locked/);
  s=run(s,'salesRevise',{id,reason:'Revised requirement'}).state;s.leads.find(l=>l.id===id).quote.expiry=day(-1);assert.match(apply(s,'send',{id}).error,/expired/);
+});
+
+
+test('one CRM lead retains departmental statuses, shared contacts and activity through Sales acceptance and Admin visibility',()=>{
+ let state=seed(),result=run(state,'create',{customer:'Linked Export Workflow',onBehalf:'Company',contact:'Rahul Shah',phone:'9876543266',address:'Mundra yard',source:'Referral',service:'Fumigation',serviceVariant:'20 Feet',quantity:25});state=result.state;const id=result.id;state.leads.find(l=>l.id===id).crmStatus='Interested';
+ state=run(state,'handoff',{id,salesOwner:'se'}).state;const crmStage=state.leads.find(l=>l.id===id).stage;
+ state=run(state,'switch',{userId:'se'}).state;assert.equal(salesProgressStage(state.leads.find(l=>l.id===id)),'Requirement received');
+ state=run(state,'salesLeadStage',{id,salesStage:'Under review'}).state;assert.equal(salesProgressStage(state.leads.find(l=>l.id===id)),'Under review');
+ const count=state.sales.customers.length;state=run(state,'salesLeadContactSave',{id,name:'Purchase manager',email:'purchase@example.com',phone:'9876543267'}).state;const accountId=state.leads.find(l=>l.id===id).customerId;assert.equal(state.sales.customers.length,count+1);
+ state=run(state,'salesLeadContactSave',{id,name:'Site supervisor'}).state;assert.equal(state.sales.customers.length,count+1);assert.equal(state.sales.customers.find(a=>a.id===accountId).contacts.length,2);assert.ok(crmData(state,state.users.find(u=>u.id==='ce')).accounts.find(a=>a.id===accountId).contacts.some(c=>c.name==='Purchase manager'));
+ state=run(state,'salesActivitySave',{recordId:id,title:'Confirm 25 containers',type:'Call',due:day(1),salesOwner:'se',notes:'Loading starts at the shared service location.'}).state;
+ state=run(state,'quote',{id,amount:24000,discount:0,expiry:day(5),scope:'Fumigation for 25 containers at Mundra.'}).state;assert.equal(salesProgressStage(state.leads.find(l=>l.id===id)),'Quotation preparation');
+ state=run(state,'send',{id}).state;assert.equal(salesProgressStage(state.leads.find(l=>l.id===id)),'Quotation sent');assert.ok(apply(state,'salesLeadStage',{id,salesStage:'Under review'}).error);
+ state=run(state,'accept',{id}).state;const lead=state.leads.find(l=>l.id===id);assert.equal(salesProgressStage(lead),'Handed to Operations');assert.equal(lead.stage,crmStage);assert.equal(lead.crmStatus,'Interested');assert.equal(state.orders.find(o=>o.id===lead.orderId).leadId,id);
+ state=run(state,'switch',{userId:'admin'}).state;const data=salesData(state,current(state));assert.equal(data.leads.filter(l=>l.id===id).length,1);assert.ok(data.customers.some(c=>c.id===accountId));assert.ok(data.activities.some(a=>a.recordId===id));
+ assert.deepEqual(SALES_NAV.map(([id])=>id),['Overview','Leads','Quotations','Sales Orders','Sales Reports']);
+ state=run(state,'salesRateSave',{code:'ADMIN-PRICING',service:'Fumigation',serviceVariant:'20 Feet',unit:'Per Container',rate:'900',minimum:'1',tax:'18'}).state;assert.ok(state.sales.rates.some(rate=>rate.code==='ADMIN-PRICING'&&rate.approvedBy===current(state).name));
 });

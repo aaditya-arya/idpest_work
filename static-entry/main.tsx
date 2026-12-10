@@ -19,6 +19,7 @@ import '../app/quotation-studio.css';
 import '../app/report-library.css';
 import '../app/workspace-date.css';
 import '../app/crm-profile-polish.css';
+import '../app/sales-lead-profile.css';
 import Workspace from "../app/components/workspace";
 
 const root = document.getElementById("root");

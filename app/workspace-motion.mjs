@@ -32,7 +32,7 @@ export function createWorkspaceMotion({getDocument=()=>globalThis.document,getWi
     if(doc.createElement){recordStyle=doc.createElement('style');recordStyle.textContent=recordMotionRules(previousRows,nextRows);doc.head.append(recordStyle);}
    }}}finally{inCommit=false;}}},clean:()=>{
    if(active!==entry)return;
-   restoreSurface?.();recordStyle?.remove();for(const [row,prior]of namedRows)row.style.viewTransitionName=prior;
+   entry.animation?.cancel();restoreSurface?.();recordStyle?.remove();for(const [row,prior]of namedRows)row.style.viewTransitionName=prior;
    delete root.dataset.motion;delete root.dataset.motionDirection;delete root.dataset.motionFallback;
    active=null;complete();
   }};

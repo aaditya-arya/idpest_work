@@ -35,6 +35,7 @@ let observers=0;globalThis.ResizeObserver=window.ResizeObserver=class {construct
 const {createRoot}=await import('react-dom/client'),Select=(await import(compile('app/components/workspace-select.jsx'))).default,LeadFields=(await import(compile('app/components/enquiries.jsx'))).LeadFields,Sidebar=(await import(compile('app/components/workspace-sidebar.jsx'))).default,Workspace=(await import(compile('app/components/workspace.jsx'))).default;
 const PestQuotationEditor=(await import(compile('app/components/pest-quotation.jsx'))).PestQuotationEditor;
 const DateControl=(await import(compile('app/components/workspace-date.jsx'))).default;
+const LivePreview=(await import(compile('app/components/live-quotation-preview.jsx'))).default;
 const {createPestDraft}=await import('./pest-quotation.mjs');
 const h=React.createElement;
 const click=async element=>{assert.ok(element,'Expected a clickable control');await act(async()=>element.click());};
@@ -44,6 +45,39 @@ async function render(element){root=createRoot(document.querySelector('#root'));
 async function cleanup(){if(root)await act(async()=>root.unmount());root=null;localStorage.clear();}
 test.after(async()=>{await cleanup();dom.window.close();for(const file of generated)fs.unlinkSync(file);fs.rmdirSync(directory);});
 test.afterEach(cleanup);
+
+test('real company PDFs switch format, refresh the viewer and unmount cleanly',async()=>{
+ const previousFetch=globalThis.fetch;globalThis.fetch=async url=>new Response(fs.readFileSync(path.resolve('public',String(url).replace(/^\//,''))));
+ try{
+  const exporter={pest:createPestDraft({customer:'Preview Switching Exporter',address:'Mundra'},'exporter'),discount:0,amount:0,taxPercent:null},detailed={...exporter,pest:createPestDraft({customer:'Preview Switching Exporter',address:'Mundra'},'detailed')};
+  const ready=async()=>{for(let tries=0;tries<160&&!document.querySelector('.quote-preview-status.ready');tries++)await act(async()=>new Promise(resolve=>setTimeout(resolve,50)));assert.equal(document.querySelector('.quote-preview-status').textContent,'Up to date');};
+  await render(h(LivePreview,{quote:exporter,step:'customer'}));await ready();const first=document.querySelector('iframe').src;assert.ok(first.includes('blob:'));assert.match(document.querySelector('.quote-preview-page-tools').textContent,/1 \/ 3/);
+  await act(async()=>root.render(h(LivePreview,{quote:detailed,step:'customer'})));await ready();assert.notEqual(document.querySelector('iframe').src,first);assert.match(document.querySelector('.quote-preview-page-tools').textContent,/1 \/ 5/);
+  await act(async()=>root.render(h(LivePreview,{quote:exporter,step:'customer'})));await ready();assert.match(document.querySelector('.quote-preview-page-tools').textContent,/1 \/ 3/);await cleanup();assert.equal(document.querySelector('iframe'),null);
+ }finally{globalThis.fetch=previousFetch;}
+});
+
+test('Sales uses five modules and the lead keeps editable activities, separate stage and shared contacts visible to Admin',async()=>{
+ const state=createWorkspace();state.active='se';const lead=state.leads.find(l=>l.stage==='Handed off'&&!l.quote&&l.customerId);assert.ok(lead);const crmStatus=lead.crmStatus,crmStage=lead.stage,accounts=state.sales.customers.length;localStorage.setItem('idpest-workspace-v1',JSON.stringify(state));await render(h(Workspace));
+ const button=text=>[...document.querySelectorAll('button')].find(b=>b.textContent===text),stored=()=>JSON.parse(localStorage.getItem('idpest-workspace-v1'));
+ for(const label of ['Follow-ups & Activities','Customers & Contacts','Rate Cards & Services','Contracts & Agreements'])assert.equal(document.querySelector('aside nav button[aria-label="'+label+'"]'),null);
+ await click(document.querySelector('nav button[aria-label=Leads]'));await click([...document.querySelectorAll('tbody .record')].find(b=>b.textContent===lead.customer));assert.equal(document.querySelectorAll('.sales-unified-tabs [role=tab]').length,5);
+ await click(button('Update stage'));await set(document.querySelector('[name=salesStage]'),'Under review');await click(button('Save Sales stage'));assert.ok(document.querySelector('.sales-commercial-progress h3').textContent.includes('Under review'));assert.equal(stored().leads.find(l=>l.id===lead.id).crmStatus,crmStatus);assert.equal(stored().leads.find(l=>l.id===lead.id).stage,crmStage);
+ await click(document.querySelector('[role=tab][id$=activity]'));await click(button('Log activity'));await set(document.querySelector('[name=title]'),'Confirm loading schedule');await set(document.querySelector('[name=notes]'),'25 containers are ready for treatment.');await click(button('Save activity'));assert.ok(document.querySelector('[role=tabpanel]').textContent.includes('Confirm loading schedule'));
+ await click(document.querySelector('[role=tab][id$=customer]'));await click(button('Add contact'));await set(document.querySelector('[name=name]'),'Shared Site Supervisor');await set(document.querySelector('[name=email]'),'site@example.com');await click(button('Save contact'));assert.ok(document.querySelector('[role=tabpanel]').textContent.includes('Shared Site Supervisor'));assert.equal(stored().sales.customers.length,accounts);
+ await click(button('Close'));assert.equal(document.querySelector('[role=dialog]'),null);await set(document.querySelector('[aria-label="Commercial stage"]'),'Under review');assert.ok([...document.querySelectorAll('tbody .record')].some(b=>b.textContent===lead.customer));await set(document.querySelector('aside select'),'Admin');await click(document.querySelector('nav button[aria-label="Sales workspace"]'));assert.equal(document.querySelectorAll('.admin-sales-tabs>button:not(.sales-pricing-settings)').length,5);assert.ok(button('Pricing settings'));await click([...document.querySelectorAll('.admin-sales-tabs button')].find(b=>b.textContent==='Leads'));await click([...document.querySelectorAll('tbody .record')].find(b=>b.textContent===lead.customer));await click(document.querySelector('[role=tab][id$=activity]'));assert.ok(document.querySelector('[role=tabpanel]').textContent.includes('Confirm loading schedule'));await click(document.querySelector('[role=tab][id$=customer]'));assert.ok(document.querySelector('[role=tabpanel]').textContent.includes('Shared Site Supervisor'));
+});
+
+test('Admin job breakdown shows company, work, technician and next action and filters by technician',async()=>{
+ const state=createWorkspace();state.active='admin';localStorage.setItem('idpest-workspace-v1',JSON.stringify(state));await render(h(Workspace));await click(document.querySelector('nav button[aria-label=Overview]'));await click(document.querySelector('.master-metric-jobs .glance-stat'));
+ const table=document.querySelector('.admin-jobs-table');assert.ok(table);assert.deepEqual([...table.querySelectorAll('th')].map(n=>n.textContent),['Company / site','Service / scope','Assigned technician','Schedule / location','Job stage','Next action']);const name=table.querySelector('tbody tr td:nth-child(3)').textContent;await set(document.querySelector('[aria-label="Filter by technician"]'),name);assert.ok(table.querySelector('tbody tr'));assert.ok([...table.querySelectorAll('tbody tr')].every(row=>row.children[2].textContent===name));await click(table.querySelector('tbody .record'));assert.ok(document.querySelector('[role=dialog]').textContent.includes(name));
+});
+
+test('a new Sales requirement reuses the shared CRM customer rather than creating a second account',async()=>{
+ const state=createWorkspace();state.active='se';const account=state.sales.customers.find(c=>c.team==='West'&&c.phone&&c.address);assert.ok(account);localStorage.setItem('idpest-workspace-v1',JSON.stringify(state));await render(h(Workspace));
+ await click(document.querySelector('nav button[aria-label=Leads]'));await click([...document.querySelectorAll('button')].find(b=>b.textContent==='New lead'));await set(document.querySelector('[aria-label="Existing customer"]'),account.id);assert.equal(document.querySelector('[name=customer]').value,account.name);assert.equal(document.querySelector('[name=customerId]').value,account.id);await set(document.querySelector('[name=service]'),'Fumigation');await set(document.querySelector('[name=serviceVariant]'),'20 Feet');await click([...document.querySelectorAll('button')].find(b=>b.textContent==='Save lead'));
+ const saved=JSON.parse(localStorage.getItem('idpest-workspace-v1'));assert.equal(saved.sales.customers.length,state.sales.customers.length);const created=saved.leads.find(l=>!state.leads.some(before=>before.id===l.id));assert.equal(created.customerId,account.id);assert.equal(created.customer,account.name);assert.equal(created.originDepartment,'Sales');
+});
 
 test('themed date calendar submits actual dates, enforces limits, retains time and closes with Escape',async()=>{
  let submitted,changes=0;
@@ -143,7 +177,7 @@ test('Sales creates a lead directly and edits it through the row action without 
  const s=seed();s.active='se';localStorage.setItem('idpest-workspace-v1',JSON.stringify(s));await render(h(Workspace));
  const button=text=>[...document.querySelectorAll('button')].find(b=>b.textContent===text);
  assert.equal(document.querySelector('nav button[aria-label=Enquiries]'),null);
- for(const label of ['Leads','Quotations','Follow-ups & Activities','Customers & Contacts','Rate Cards & Services','Sales Orders','Contracts & Agreements','Sales Reports'])await click(document.querySelector(`nav button[aria-label="${label}"]`));
+ for(const label of ['Leads','Quotations','Sales Orders','Sales Reports'])await click(document.querySelector(`nav button[aria-label="${label}"]`));
  await click(document.querySelector('nav button[aria-label=Leads]'));const sidebar=document.querySelector('aside');await click(button('New lead'));
  for(const [name,value] of Object.entries({customer:'DOM Sales Lead',phone:'9876543210',address:'Plot 2, Mundra'}))await set(document.querySelector(`[name="${name}"]`),value);
  await set(document.querySelector('[name=source]'),'GOOGLE');await click(button('Save lead'));assert.equal(document.querySelector('[role=dialog]'),null);assert.equal(document.querySelector('aside'),sidebar);
@@ -177,7 +211,7 @@ test('Admin Sales dashboard opens the exact queue and previews a lead without re
  await click(bar);assert.equal(document.querySelector('select[aria-label="Commercial stage"]').value,'Pending approval');assert.equal(document.querySelectorAll('table[aria-label="Sales quotations"] tbody tr').length,expected);
  const table=document.querySelector('table[aria-label="Sales quotations"]'),row=table.querySelector('tbody tr');assert.ok(row);const name=row.querySelector('.record').textContent;
  await click(row.querySelector('.record'));await click(document.querySelector('[role=tab][id$=details]'));assert.equal(document.querySelector('table[aria-label="Sales quotations"]'),table);assert.equal(document.querySelectorAll('[role=dialog]').length,1);assert.equal(document.querySelector('[role=dialog] h2').textContent,'Lead Preview');assert.equal(document.querySelector('.sales-preview-identity strong').textContent,name);
- assert.ok(document.querySelector('.sales-preview-meta'));assert.ok(document.querySelector('.sales-stage-progress'));assert.ok(document.querySelector('.sales-preview-section'));assert.equal(document.querySelector('.sales-full-details').open,false);
+ assert.ok(document.querySelector('.sales-preview-meta'));assert.ok(document.querySelector('.sales-stage-progress'));assert.ok(document.querySelector('.sales-preview-section'));assert.equal(document.querySelectorAll('.sales-unified-tabs [role=tab]').length,5);
  await click(document.querySelector('[aria-label="Maximize details"]'));assert.ok(document.querySelector('.record-drawer.is-maximized'));await click(document.querySelector('[aria-label="Restore side panel"]'));assert.equal(document.querySelector('.record-drawer.is-maximized'),null);
  await click([...document.querySelectorAll('[role=dialog] button')].find(button=>button.textContent==='Close'));assert.equal(document.querySelector('[role=dialog]'),null);assert.equal(document.querySelector('table[aria-label="Sales quotations"]'),table);
 });
@@ -233,12 +267,12 @@ test('only actual form changes prompt, undoing a value removes the prompt, and s
  const button=text=>[...document.querySelectorAll('button')].find(button=>button.textContent===text);
  await click(document.querySelector('nav button[aria-label=Leads]'));await click(button('New lead'));await click(button('Cancel'));assert.equal(document.querySelector('[role=dialog]'),null);
  await click(button('New lead'));const field=document.querySelector('[name=customer]');await set(field,'Changed');await click(button('Cancel'));assert.ok(document.querySelector('[role=alertdialog]'));await click(button('Keep editing'));await set(field,'');await click(button('Cancel'));assert.equal(document.querySelector('[role=dialog]'),null);
- await click(document.querySelector('nav button[aria-label="Customers & Contacts"]'));await click(button('New customer'));await click(button('Add contact'));await click(button('Cancel'));assert.ok(document.querySelector('[role=alertdialog]'));await click(button('Discard changes'));assert.equal(document.querySelector('[role=dialog]'),null);
+ await click(document.querySelector('table[aria-label="Sales leads"] tbody .record'));await click(document.querySelector('[role=tab][id$=customer]'));await click(button('Add contact'));await set(document.querySelector('[name=name]'),'Unsaved person');await click(button('Cancel'));assert.ok(document.querySelector('[role=alertdialog]'));await click(button('Discard changes'));assert.ok(document.querySelector('.sales-unified-profile'));await click(button('Close'));assert.equal(document.querySelector('[role=dialog]'),null);
 });
 
 test('Sales has a dashboard back action and both departments expose populated report registers',async()=>{
  const s=seed();s.active='se';localStorage.setItem('idpest-workspace-v1',JSON.stringify(s));await render(h(Workspace));
- await click(document.querySelector('nav button[aria-label="Follow-ups & Activities"]'));await click([...document.querySelectorAll('button')].find(button=>button.textContent==='Back to dashboard'));assert.ok(document.querySelector('.sales-overview'));
+ await click(document.querySelector('nav button[aria-label="Leads"]'));await click([...document.querySelectorAll('button')].find(button=>button.textContent==='Back to dashboard'));assert.ok(document.querySelector('.sales-overview'));
  await click(document.querySelector('nav button[aria-label="Sales Reports"]'));assert.equal(document.querySelectorAll('.report-library-card').length,5);await click(document.querySelector('[aria-label="Open Quotation register"]'));assert.ok(document.querySelector('table[aria-label="Sales Quotation register report"] tbody tr'));
  await set(document.querySelector('aside select'),'CRM Executive');await click(document.querySelector('nav button[aria-label="CRM Reports"]'));assert.equal(document.querySelectorAll('.report-library-card').length,6);await click(document.querySelector('[aria-label="Open Sales handover"]'));assert.ok(document.querySelector('table[aria-label="CRM Sales handover report"] tbody tr'));
 });

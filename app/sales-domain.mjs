@@ -3,7 +3,9 @@ import {SERVICE_OPTIONS,serviceValues,isContainerService} from './service-catalo
 export const SALES_STAGES=['New','Contacted','Requirement understood','Quotation sent','Negotiation','Won','Lost'];
 export const BUSINESS_CATEGORIES=['Exporter','Importer','Freight forwarder','CHA','Shipping company','Manufacturer','Other'];
 export const ACTIVITY_TYPES=['Call','Meeting','Email','WhatsApp','Reminder','Task','Note'];
-export const SALES_NAV=[['Overview','Sales Dashboard','Pending work and sales performance'],['Leads','Leads','Customer requirements being pursued'],['Quotations','Quotations','Pricing and commercial proposals'],['Sales Activities','Follow-ups & Activities','Calls, meetings and reminders'],['Sales Customers','Customers & Contacts','Customer accounts and contacts'],['Sales Rates','Rate Cards & Services','Services and approved pricing'],['Sales Orders','Sales Orders','Confirmed business'],['Sales Contracts','Contracts & Agreements','Customer commercial agreements'],['Sales Reports','Sales Reports','Conversion and confirmed order value']];
+export const SALES_NAV=[['Overview','Sales Dashboard','Pending work and sales performance'],['Leads','Leads','Requirements, customer details and follow-ups'],['Quotations','Quotations','Pricing and commercial proposals'],['Sales Orders','Sales Orders','Confirmed business and Operations handover'],['Sales Reports','Sales Reports','Employee reports and Excel exports']];
+export const SALES_PROGRESS_STAGES=['Requirement received','Under review','Quotation preparation','Quotation sent','Negotiation','Customer accepted','Handed to Operations'];
+export function salesProgressStage(lead){if(lead.salesStage==='Lost')return 'Lost';if(lead.orderId)return 'Handed to Operations';if(lead.quote?.status==='Accepted')return 'Customer accepted';if(lead.quote?.status==='Negotiation')return 'Negotiation';if(lead.quote?.status==='Awaiting customer')return 'Quotation sent';if(lead.quote)return 'Quotation preparation';return ['Under review','Contacted','Requirement understood'].includes(lead.salesStage)?'Under review':lead.salesStage==='Quotation preparation'?'Quotation preparation':'Requirement received';}
 export const emptySales=()=>({customers:[],activities:[],rates:[],contracts:[],stages:[...SALES_STAGES]});
 export function ensureSales(state){state.sales??=emptySales();for(const key of ['customers','activities','rates','contracts'])if(!Array.isArray(state.sales[key]))state.sales[key]=[];if(!Array.isArray(state.sales.stages)||!state.sales.stages.length)state.sales.stages=[...SALES_STAGES];return state.sales;}
 export function migrateSalesCaptures(s){
@@ -32,19 +34,36 @@ const email=value=>!value||/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value);
 const label=record=>({...record,customer:record.customer||record.company||record.person||record.name||record.title});
 export function applySales(s,u,action,p,{can,log,day}){
  const deny=message=>({state:s,error:message});
- if(!u.role.startsWith('Sales'))return deny('This action belongs to the Sales department.');
- const data=salesData(s,u),sales=ensureSales(s),manager=u.role==='Sales';
- if(!can(s,u,['salesRateSave','salesStages'].includes(action)?'approve':'salesEdit'))return deny('This Sales capability is disabled for your role.');
+ if(!u.role.startsWith('Sales')&&!(u.role==='Admin'&&action==='salesRateSave'))return deny('This action belongs to the Sales department.');
+ const data=salesData(s,u),sales=ensureSales(s),manager=u.role==='Admin'||u.role==='Sales';
+ if(!can(s,u,['salesRateSave','salesStages'].includes(action)?u.role==='Admin'?'users':'approve':'salesEdit'))return deny('This Sales capability is disabled for your role.');
  const id=p.id,now=new Date().toISOString(),owner=value=>s.users.find(person=>person.id===value&&person.active&&person.role.startsWith('Sales')&&person.team===u.team&&(manager||person.id===u.id));
  const record=collection=>collection.find(r=>r.id===id);
  const recordLog=(message,r,detail='',metadata={})=>log(s,u,message,label(r),detail,metadata);
+ if(action==='salesLeadStage'){
+  const lead=record(data.leads);if(!lead)return deny('Lead is outside your Sales team.');
+  if(!SALES_PROGRESS_STAGES.slice(0,3).includes(p.salesStage))return deny('Later Sales stages follow quotation decisions and Operations handover.');
+  if(lead.quote&&['Awaiting customer','Negotiation','Accepted'].includes(lead.quote.status)||lead.orderId)return deny('Use the quotation workflow to change this commercial stage.');
+  lead.salesStage=p.salesStage;recordLog('Sales stage updated',lead,p.salesStage);return {state:s,id:lead.id,entity:'lead'};
+ }
+ if(action==='salesLeadContactSave'){
+  const lead=record(data.leads);if(!lead)return deny('Lead is outside your Sales team.');
+  if(!text(p.name)||!email(p.email))return deny('Contact name and a valid email when supplied are required.');
+  let account=sales.customers.find(c=>c.id===lead.customerId);
+  if(!account){account=sales.customers.find(c=>c.team===lead.team&&c.name===lead.customer&&c.phone===lead.phone);}
+  if(!account){account={id:crypto.randomUUID(),name:lead.customer,onBehalf:lead.onBehalf||'Company',phone:lead.phone,email:lead.email,address:lead.address,billingAddress:lead.billingAddress||lead.address,crmOwner:lead.originDepartment==='Sales'?null:lead.owner,salesOwner:lead.salesOwner,team:lead.team,contacts:[],createdAt:now};sales.customers.unshift(account);}
+  lead.customerId=account.id;account.contacts??=[];account.contacts.push({id:crypto.randomUUID(),name:text(p.name),role:text(p.role),phone:text(p.phone),email:text(p.email)});
+  recordLog('Customer contact added',lead,`${text(p.name)} / shared account ${account.name}`);return {state:s,id:lead.id,entity:'lead'};
+ }
  if(action==='salesLeadSave'){
   let lead=record(data.leads);if(id&&!lead)return deny('Lead is outside your Sales team.');if(lead?.quote?.status==='Accepted')return deny('Accepted leads are locked.');
   if(!text(p.customer)||!text(p.phone)||!text(p.address)||!text(p.source))return deny('Customer name, phone, address and lead source are required.');
   if(!['Individual','Company'].includes(p.onBehalf)||!email(p.email))return deny('Choose Individual or Company and enter a valid email when supplied.');
   if(p.followUp&&!iso(p.followUp))return deny('Choose a valid follow-up date.');
+  if(p.customerId&&!data.customers.some(c=>c.id===p.customerId))return deny('Customer is outside your Sales team.');
   if(!lead){lead={id:crypto.randomUUID(),originDepartment:'Sales',owner:u.id,salesOwner:u.id,team:u.team,stage:'Handed off',salesStage:'New',createdAt:now,handedAt:now,deleted:false,quote:null,value:0};s.leads.unshift(lead);}
   Object.assign(lead,{customer:text(p.customer),contact:text(p.contact),phone:text(p.phone),email:text(p.email),onBehalf:p.onBehalf,company:p.onBehalf==='Company'?text(p.customer):'',address:text(p.address),source:text(p.source),leadType:text(p.leadType)||'OPPORTUNITY',followUp:p.followUp||'',notes:text(p.notes)},serviceValues(lead,p));
+  if(p.customerId)lead.customerId=p.customerId;
   recordLog(id?'Sales lead details updated':'Sales lead created',lead);return {state:s,id:lead.id,entity:'lead'};
  }
  if(action==='salesEnquirySave'){
@@ -115,11 +134,13 @@ export function applySales(s,u,action,p,{can,log,day}){
  }
  if(action==='salesRateSave'){
   if(!manager)return deny('Only the Sales can approve rate cards.');
-  let rate=record(sales.rates.filter(r=>r.team===u.team));if(id&&!rate)return deny('Rate card not found in your team.');
+  let rate=record(sales.rates.filter(r=>r.team===u.team||u.role==='Admin'));if(id&&!rate)return deny('Rate card not found in your team.');
   if(!text(p.code)||!Object.hasOwn(SERVICE_OPTIONS,p.service)||!text(p.unit)||!number(p.rate,0.01)||!number(p.minimum,1)||p.tax!==''&&p.tax!==undefined&&!number(p.tax,0,100))return deny('Enter a service code, catalogue service, pricing unit, positive rate and minimum quantity; tax must be 0–100 when configured.');
   if(p.customerId&&!data.customers.some(c=>c.id===p.customerId))return deny('Select a customer in your team.');
-  if(sales.rates.some(r=>r.id!==id&&r.team===u.team&&r.code===text(p.code)))return deny('Service code already exists in your team.');
-  if(!rate){rate={id:crypto.randomUUID(),team:u.team};sales.rates.unshift(rate);}
+  const rateTeam=rate?.team||data.customers.find(c=>c.id===p.customerId)?.team||u.team;
+  if(p.customerId&&!data.customers.some(c=>c.id===p.customerId&&c.team===rateTeam))return deny('Choose a customer in the rate card team.');
+  if(sales.rates.some(r=>r.id!==id&&r.team===rateTeam&&r.code===text(p.code)))return deny('Service code already exists in this team.');
+  if(!rate){rate={id:crypto.randomUUID(),team:rateTeam};sales.rates.unshift(rate);}
   Object.assign(rate,{code:text(p.code),...serviceValues({},p),description:text(p.description),unit:text(p.unit),rate:Number(p.rate),minimum:Number(p.minimum),tax:p.tax===''||p.tax===undefined?null:Number(p.tax),locations:text(p.locations),additionalCharges:text(p.additionalCharges),customerId:p.customerId||null,active:p.active!=='false',approvedBy:u.name,approvedAt:now});
   recordLog('Sales rate approved',rate,rate.code);return {state:s,id:rate.id};
  }

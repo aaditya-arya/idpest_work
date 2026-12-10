@@ -1,5 +1,5 @@
 import {crmReport,CRM_REPORTS} from './crm-reports.mjs';
-import {salesData,opportunityStage} from './sales-domain.mjs';
+import {salesData,opportunityStage,salesProgressStage} from './sales-domain.mjs';
 import {crmData} from './crm-domain.mjs';
 import {salesQueue,salesValue} from './sales-insights.mjs';
 import {day,net} from './workspace-model.mjs';
@@ -35,8 +35,8 @@ export function workspaceReport(state,user,department,{type=REPORT_TYPES[departm
  const row=(record,values,kind='detail')=>({id:record.id,values,recordId:record.id,kind,example:record.example});
  if(sales&&type==='pipeline'){
   headers=['Commercial stage','Leads','Value','Share of leads'];description='Current commercial stage, value and conversion for the selected lead cohort.';
-  const stages=names(leads.map(lead=>salesQueue(lead,today)));
-  rows=stages.map(stage=>{const records=leads.filter(lead=>salesQueue(lead,today)===stage);return {id:stage,values:[stage,records.length,money(records.reduce((sum,lead)=>sum+salesValue(lead),0)),ratio(records.length,leads.length)]};});
+  const stages=names(leads.map(lead=>salesProgressStage(lead)));
+  rows=stages.map(stage=>{const records=leads.filter(lead=>salesProgressStage(lead)===stage);return {id:stage,values:[stage,records.length,money(records.reduce((sum,lead)=>sum+salesValue(lead),0)),ratio(records.length,leads.length)]};});
  }else if(sales&&type==='quotations'){
   headers=['Quotation','Customer','Sales owner','Status','Value','Valid until'];description='The current proposal for each visible lead, including expired and accepted quotations.';
   rows=quotes.map(lead=>row(lead,[lead.quote.number||lead.id,lead.customer,name(state,lead.salesOwner),salesQueue(lead,today),money(net(lead)),lead.quote.expiry||'Not recorded'],'quotation'));

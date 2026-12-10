@@ -44,3 +44,10 @@
  .master-metric-payments .glance-open .glance-currency{grid-column:1/-1;grid-row:2}
  .master-metric-payments .glance-open .glance-hint{grid-row:3}
 }
+
+:root .workspace-record-table .admin-jobs-table{table-layout:fixed;min-width:1080px;white-space:normal}
+:root .workspace-record-table .admin-jobs-table :is(td,th){white-space:normal;overflow-wrap:anywhere;padding:15px 18px;vertical-align:middle;line-height:1.5}
+.admin-jobs-table th:first-child{width:22%}.admin-jobs-table th:nth-child(2){width:20%}.admin-jobs-table th:nth-child(3){width:15%}.admin-jobs-table th:nth-child(4){width:15%}.admin-jobs-table th:nth-child(5){width:12%}
+:root .workspace-record-table .admin-jobs-table .record{white-space:normal;text-align:left;line-height:1.5}
+.admin-jobs-table td>small{display:block;font-size:13px;color:var(--muted);margin-top:5px;line-height:1.5}
+.admin-jobs-table .badge{white-space:normal}

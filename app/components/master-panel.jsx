@@ -47,12 +47,13 @@ export function ManagementHome({state,onSelect, onNavigate}) {
   </>;
 }
 
-const field=(record,label)=>record.fields.find(([name])=>name===label)?.[1]||'?';
+const field=(record,label)=>record.fields.find(([name])=>name===label)?.[1]||'Not recorded';
 function ManagementRecords({records,collectionId,onSelect,selectedId,initialStatus='All'}) {
-  const [query,setQuery]=useState(''),[status,setStatus]=useState(initialStatus),[type,setType]=useState('All');
+  const [query,setQuery]=useState(''),[status,setStatus]=useState(initialStatus),[type,setType]=useState('All'),[technician,setTechnician]=useState('All'),[service,setService]=useState('All');
   const matching=records.filter(record=>(status==='All'||record.status===status)&&[record.id,record.title,record.subtitle,record.phone,...record.fields.flat()].join(' ').toLowerCase().includes(query.trim().toLowerCase()));
-  const filtered=filterCustomerType(matching,type);
-  const reset=()=>{setQuery('');setStatus('All');setType('All')};
+  const filtered=filterCustomerType(matching,type).filter(row=>collectionId!=='jobs'||(technician==='All'||field(row,'Assigned technician')===technician)&&(service==='All'||field(row,'Service')===service));
+  const reset=()=>{setQuery('');setStatus('All');setType('All');setTechnician('All');setService('All')};
+  if(collectionId==='jobs')return <div className="record-table-section"><TableFilters query={query} onQuery={setQuery} searchLabel="Search company, technician or job" selects={[{label:'Job stage',value:status,values:['All',...new Set(records.map(r=>r.status))],onChange:setStatus},{label:'Technician',value:technician,values:['All',...new Set(records.map(r=>field(r,'Assigned technician')))],onChange:setTechnician},{label:'Service',value:service,values:['All',...new Set(records.map(r=>field(r,'Service')))],onChange:setService}]} count={filtered.length} total={records.length} active={!!query||[status,technician,service].some(v=>v!=='All')} onReset={reset}/><div className="tablewrap workspace-record-table"><table className="admin-jobs-table" aria-label={COLLECTIONS.jobs.title}><thead><tr><th>Company / site</th><th>Service / scope</th><th>Assigned technician</th><th>Schedule / location</th><th>Job stage</th><th>Next action</th></tr></thead><tbody>{filtered.map(record=><RecordRow key={record.id} recordId={record.id} data-selected={record.id===selectedId||undefined} onOpen={()=>onSelect(record)}><td><button type="button" className="record" onClick={()=>onSelect(record)}>{record.title}</button><small>{record.id}</small></td><td>{field(record,'Service')}<small>{field(record,'Scope')}</small></td><td>{field(record,'Assigned technician')}</td><td>{field(record,'Time')}<small>{field(record,'Location')}</small></td><td><span className="badge">{record.status}</span></td><td>{field(record,'Next step')}</td></RecordRow>)}</tbody></table>{!filtered.length&&<p className="emptytext">No jobs match these filters.</p>}</div></div>;
   const extras={
     jobs:[['Location',row=>field(row,'Location')],['Time',row=>field(row,'Time')],['Technician',row=>field(row,'Assigned technician')]],
     enquiries:[['Contact',row=>field(row,'Contact')],['Phone number',row=>row.phone||'?'],['Customer type',row=><CustomerTypeBadge record={row}/>],['Source',row=>field(row,'Source')]],

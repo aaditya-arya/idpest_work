@@ -65,7 +65,6 @@ export default function WorkspaceDialog({title,subtitle='Record workspace',wide,
     // Keep the same record mounted until it has folded back to the side.
     if(resizing.current)await resizeTask.current;
     if(!mounted.current)return;
-    if(expanded.current&&editor!=='quotation')await transitionWorkspace(()=>setMaximized(false),{kind:'resize',direction:'back'});
     if(mounted.current)await transitionWorkspace(action,{kind:'drawer',direction:'back'});
     leaving.current=false;
   }

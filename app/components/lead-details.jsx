@@ -1,6 +1,7 @@
 'use client';
+import LeadQuotationPanel from './lead-quotation-panel';
+import SalesLeadProfile from './sales-lead-profile';
 import CRMLeadProfile from './crm-lead-profile';
-import ValidatedForm from './validated-form';
 import {transitionWorkspace} from '../workspace-motion.mjs';
 import {leadOwnership} from '../lead-ownership.mjs';
 import {serviceLabel,isContainerService} from '../service-catalog.mjs';
@@ -9,9 +10,6 @@ import {LockKeyhole,FileText,History,ClipboardList,PackageCheck} from 'lucide-re
 import {RecordHero,RecordSection,RecordFields,RecordProgress,RecordNextStep,RecordScrollArea} from './record-detail';
 import {CustomerTypeBadge} from './customer-type-controls';
 import {activityText,isBusinessActivity,can,missing,net} from '../workspace-model.mjs';
-import {FumigationQuotationPreview} from './fumigation-quotation';
-import {PestQuotationPreview} from './pest-quotation';
-import WorkspaceSelect from './workspace-select';
 import {SalesLeadIdentity,SalesLeadSummary} from './sales-experience';
 const DetailSections=({compact,children})=>{return compact?<details className="record-options sales-full-details"><summary>Full record details & ownership</summary>{children}</details>:<>{children}</>;};
 
@@ -53,13 +51,7 @@ function StandardLeadDetails({lead,state,user,actions,Action,onOpen,onRun,onClos
   {order&&<div className="record-order"><PackageCheck size={21}/><div><strong>{order.number}</strong><p>Confirmed service order sent to Operations</p><span className="badge">{order.status}</span></div></div>}
   {actions.secondary.length>0&&<details className="record-options record-secondary"><summary>Other options</summary><div className="record-action-list">{actions.secondary.map(item=><Action key={item.id} cap={item.cap} action={item.action} l={lead} label={item.label} description={item.description} onClick={()=>onOpen(item.id,lead.id)}/>)}</div></details>}
  </DetailSections></>}
- {tab==='quotation'&&(quote?<>
-  {quote.pest?<PestQuotationPreview lead={lead} quote={quote}/>:quote.fumigation?<FumigationQuotationPreview lead={lead} quote={quote} owner={owner(lead.salesOwner)}/>:<RecordSection title="Quotation" description="Current commercial details"><div className="record-quote-total"><strong>{money(net(lead))}</strong><span className={'badge '+quote.status.toLowerCase().replaceAll(' ','-')}>{quote.status}</span></div><RecordFields fields={[["Quotation number",quote.number],["Revision",quote.revision||1],["Issued on",quote.issuedOn],["Before discount",money(quote.amount)],["Tax",quote.taxPercent===null||quote.taxPercent===undefined?'Not configured':`${quote.taxPercent}%`],["Extra charges",money(quote.extraCharges)],["Payment terms",quote.paymentTerms],["Advance",`${quote.advance||0}%`],["Discount",`${quote.discount}%`],["Valid until",quote.expiry],["Sales owner",owner(lead.salesOwner)]]}/><div className="record-note"><strong>Scope of work</strong><p>{quote.scope}</p></div></RecordSection>}
-  {user.role.startsWith('Sales')&&can(state,user,'quote')&&quote.status!=='Accepted'&&<details className="record-options"><summary>Create quotation revision</summary><ValidatedForm onSubmit={event=>{event.preventDefault();onRun('salesRevise',{id:lead.id,reason:new FormData(event.currentTarget).get('reason')});}}><label>Reason for revision<textarea name="reason" required/></label><button type="submit">Start revised quotation</button></ValidatedForm></details>}
-  {user.role.startsWith('Sales')&&can(state,user,'quote')&&['Awaiting customer','Negotiation'].includes(quote.status)&&<details className="record-options"><summary>Record customer response</summary><ValidatedForm onSubmit={event=>{event.preventDefault();onRun('salesQuoteOutcome',{id:lead.id,...Object.fromEntries(new FormData(event.currentTarget))});}}><label>Response<WorkspaceSelect name="status" defaultValue="Negotiation"><option>Negotiation</option><option>Rejected</option></WorkspaceSelect></label><label>Discussion / reason<textarea name="reason" required/></label><button type="submit">Save response</button></ValidatedForm></details>}
-  {!!lead.quoteHistory?.length&&<RecordSection title="Quotation history"><div className="sales-quote-revisions">{lead.quoteHistory.map((entry,index)=><details key={index}><summary>{entry.quote.number||'Quotation'} / revision {entry.quote.revision||1} / {stamp(entry.at)}</summary><p>{entry.by} / {entry.reason}</p>{entry.quote.pest?<PestQuotationPreview lead={lead} quote={entry.quote}/>:entry.quote.fumigation?<FumigationQuotationPreview lead={lead} quote={entry.quote} owner={owner(lead.salesOwner)}/>:<RecordFields fields={[["Status",entry.quote.status],["Amount",money(entry.quote.amount)],["Discount",entry.quote.discount+'%'],["Valid until",entry.quote.expiry],["Scope",entry.quote.scope]]}/>}</details>)}</div></RecordSection>}
-  <RecordNextStep>{quote.status==='Pending approval'?'A Sales must approve the discount before this quotation can be sent.':quote.status==='Draft'?'Share the approved quotation with the customer, then mark it as sent.':quote.status==='Negotiation'?'Discuss the customer response, then revise the proposal or record acceptance.':quote.status==='Rejected'?'Customer declined. Create a revision to make another offer.':quote.status==='Awaiting customer'?'Waiting for the customer decision. Confirm acceptance to create the service order.':'Customer accepted. The service order is with Operations.'}</RecordNextStep>
- </>:<div className="record-empty"><FileText size={30}/><h3>No quotation yet</h3><p>{lead.stage==='Handed off'?'Sales can prepare a quotation using the confirmed site requirements.':'Send this lead to Sales when the required contact details are complete.'}</p></div>)}
+ {tab==='quotation'&&<LeadQuotationPanel lead={lead} state={state} user={user} onRun={onRun}/>}
  {tab==='activity'&&<>{presentation==='sales'&&<RecordSection title="Sales activities" description="Recorded calls, meetings, notes and reminders">{manual.map(activity=><div className="sales-manual-activity" key={activity.id}><strong>{activity.title}</strong><span>{activity.type} / {activity.status} / {activity.due}</span><p>{activity.notes}</p></div>)}{!manual.length&&<p className="muted">No Sales activities recorded yet.</p>}</RecordSection>}<RecordSection title="Activity" description="Most recent changes first"><ol className="record-timeline">{events.map(event=><li key={event.id}><span className="timeline-mark"><History size={14}/></span><div><strong>{activityText(event.action)}</strong><p>{event.actor} / {event.role}</p><time dateTime={event.at}>{stamp(event.at)}</time>{event.detail&&<details><summary>View details</summary><p>{activityText(event.detail)}</p></details>}</div></li>)}</ol>{!events.length&&<p className="muted">No activity recorded for this lead.</p>}</RecordSection></>}
  </div>
  </RecordScrollArea>
@@ -67,4 +59,4 @@ function StandardLeadDetails({lead,state,user,actions,Action,onOpen,onRun,onClos
  </div>;
 }
 
-export default function LeadDetails(props){return props.presentation==='crm'?<CRMLeadProfile {...props}/>:<StandardLeadDetails {...props}/>;}
+export default function LeadDetails(props){return props.presentation==='crm'?<CRMLeadProfile {...props}/>:props.presentation==='sales'?<SalesLeadProfile {...props}/>:<StandardLeadDetails {...props}/>;}

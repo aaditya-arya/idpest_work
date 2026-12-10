@@ -1,0 +1,47 @@
+.sales-profile-scroll{flex:1;min-height:0;overflow:auto;overscroll-behavior:contain;scrollbar-gutter:stable}
+.sales-profile-identity{padding:20px 24px 12px}
+.sales-profile-identity .sales-profile-actions{display:flex;gap:7px}
+.sales-profile-identity>div>span{display:block;font-size:13px;margin-top:5px;color:var(--sales-muted)}
+.sales-profile-meta{margin:0 24px 18px}
+:root .sales-detail-dialog .sales-unified-tabs{padding:6px 18px;gap:5px;position:sticky;top:0;z-index:3;overflow-x:auto}
+:root .sales-detail-dialog .sales-unified-tabs>button{display:flex;align-items:center;gap:7px;padding:9px 11px;min-height:40px;border:1px solid transparent;border-radius:8px;white-space:nowrap;background:transparent;color:var(--sales-muted);font-size:14px;box-shadow:none}
+:root .sales-detail-dialog .sales-unified-tabs>button:hover{background:var(--sales-soft)}
+:root .sales-detail-dialog .sales-unified-tabs>button[aria-selected=true]{background:#edf3e2;border-color:#bdce9f;color:#385031}
+:root[data-theme=dark] .sales-detail-dialog .sales-unified-tabs>button[aria-selected=true]{background:#344b3d;border-color:#90ab88;color:#e5f2db}
+:root .sales-detail-dialog .sales-unified-panel{display:block;flex:none;overflow:visible;min-height:auto;padding:20px 24px 28px}
+.sales-commercial-progress{padding:0 0 20px;border-bottom:1px solid var(--sales-border);margin-bottom:20px}
+.sales-commercial-progress>header,.sales-profile-section-title{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:0 0 16px}
+.sales-commercial-progress>header small{font-size:12px;color:var(--sales-muted)}
+.sales-commercial-progress h3,.sales-profile-section-title h3,.sales-profile-note h3{font-size:18px;font-weight:600;margin:4px 0;line-height:1.4}
+:root .sales-commercial-progress>header>button,.sales-profile-section-title>button{padding:8px 11px;min-height:35px;font-size:13px;white-space:nowrap}
+.sales-commercial-progress .sales-stage-progress{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:7px;padding:0;margin:18px 0;list-style:none}
+.sales-commercial-progress .sales-stage-progress>li{position:relative;display:flex;flex-direction:column;align-items:center;gap:8px;min-width:0;text-align:center}
+.sales-commercial-progress .sales-stage-progress>li:not(:last-child):after{content:'';position:absolute;left:calc(50% + 15px);top:12px;width:calc(100% - 22px);height:1px;background:var(--sales-border)}
+.sales-commercial-progress .sales-stage-progress>li>span{display:grid;place-items:center;width:25px;height:25px;border:1px solid var(--sales-border);border-radius:50%;font-size:11px;color:var(--sales-muted);background:var(--sales-surface)}
+.sales-commercial-progress .sales-stage-progress>li>small{font-size:12px;line-height:1.45;color:var(--sales-muted)}
+.sales-commercial-progress .sales-stage-progress>li[aria-current=step]>span{background:var(--sales-lime);border-color:#aabb59;color:#2a3926}
+.sales-commercial-progress .sales-stage-progress>li[aria-current=step]>small{color:var(--sales-ink);font-weight:600}
+.sales-commercial-progress .sales-stage-progress>li[data-complete]>span{color:#2b6f4c;background:#e1efe6;border-color:#b2d0bd}
+.sales-crm-handoff{font-size:13px;line-height:1.6;color:var(--sales-muted);margin:10px 0 0}
+.sales-profile-note{padding:14px 17px;margin:16px 0;background:var(--sales-soft);border:1px solid var(--sales-border);border-radius:10px}
+.sales-profile-note p{font-size:15px;line-height:1.65;white-space:pre-wrap;margin:8px 0}
+.sales-unified-timeline{list-style:none;padding:0;margin:0}
+.sales-unified-timeline>li{display:flex;gap:12px;padding:14px 0;border-bottom:1px solid var(--sales-border)}
+.sales-timeline-symbol{display:grid;place-items:center;width:32px;height:34px;background:var(--sales-soft);border:1px solid var(--sales-border);border-radius:9px;flex-shrink:0}
+.sales-unified-timeline>li>div{flex:1;min-width:0}.sales-unified-timeline strong{font-size:16px;font-weight:550;line-height:1.5}
+.sales-unified-timeline small{display:block;font-size:12px;color:var(--sales-muted);line-height:1.6;margin:5px 0}
+.sales-unified-timeline p{white-space:pre-wrap;font-size:15px;line-height:1.65;overflow-wrap:anywhere}
+.sales-unified-timeline button{font-size:13px;padding:6px 9px;min-height:32px}
+.sales-shared-contacts{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}
+.sales-shared-contacts>article{min-width:0;padding:16px;border:1px solid var(--sales-border);border-radius:10px;background:var(--sales-soft)}
+.sales-shared-contacts strong{font-size:16px;font-weight:550}.sales-shared-contacts small{display:block;font-size:13px;color:var(--sales-muted);margin-top:4px}
+.sales-shared-contacts p{font-size:14px;line-height:1.5;overflow-wrap:anywhere}
+.sales-profile-editor{display:flex;flex-direction:column;flex:1;min-height:0}.sales-profile-editor>header{display:flex;align-items:center;justify-content:space-between;gap:15px;padding:14px 22px;border-bottom:1px solid var(--sales-border)}
+.sales-profile-editor>header>button{font-size:13px;padding:7px 10px}.sales-profile-editor>header>strong{font-size:15px;font-weight:550}
+.sales-profile-editor>form{display:flex;flex:1;min-height:0;flex-direction:column}.sales-profile-editor>form>.formbody{flex:1;min-height:0;overflow:auto}
+.sales-detail-dialog.is-maximized .sales-unified-panel{max-width:1420px;width:100%;box-sizing:border-box;margin-inline:auto}
+.sales-detail-dialog.is-maximized .sales-shared-contacts{grid-template-columns:repeat(3,minmax(0,1fr))}
+.sales-pricing-settings{margin-left:auto}
+@media(max-width:600px){.sales-profile-meta{margin-inline:16px;grid-template-columns:repeat(2,minmax(0,1fr))}.sales-profile-identity{padding-inline:16px}:root .sales-detail-dialog .sales-unified-panel{padding:17px 16px}.sales-commercial-progress .sales-stage-progress{grid-template-columns:repeat(4,minmax(0,1fr));row-gap:15px}.sales-commercial-progress .sales-stage-progress>li:nth-child(4):after{display:none}.sales-shared-contacts,.sales-detail-dialog.is-maximized .sales-shared-contacts{grid-template-columns:minmax(0,1fr)}}
+
+.sales-admin-navigation{display:flex;align-items:flex-start;gap:14px;margin-bottom:22px}.sales-admin-navigation>.admin-sales-tabs{flex:1;min-width:0;margin-bottom:0}.sales-admin-navigation>.sales-pricing-settings{flex-shrink:0;font-size:13px;min-height:38px;padding:8px 12px;border-radius:8px}

@@ -18,13 +18,17 @@ export function quotationPreviewDraft(input){
 
 // Debounce at the caller and ignore stale worker results, even if an old PDF
 // completes after the user has changed format or entered a newer value.
-export function createQuotationPreviewClient({worker,onResult,onError,onPending=()=>{},delay=550,timers=globalThis}){
- let version=0,timer,disposed=false,first=true;
- worker.onmessage=event=>{if(disposed||event.data.version!==version)return;if(event.data.error)onError(event.data.error);else onResult(event.data);};
+export function createQuotationPreviewClient({worker,onResult,onError,onPending=()=>{},delay=180,timers=globalThis}){
+ let version=0,timer,disposed=false,previousFormat;const requests=new Map(),cache=new Map();
+ const deliver=data=>{try{Promise.resolve(onResult(data)).catch(error=>{if(!disposed&&data.version===version)onError(error.message||'Unable to display the quotation.');});}catch(error){onError(error.message||'Unable to display the quotation.');}};
+ worker.onmessage=event=>{const data=event.data;if(disposed||data.version!==version)return;if(data.error)onError(data.error);else{const key=requests.get(data.version);if(key){cache.set(key,{...data,bytes:data.bytes.slice()});if(cache.size>6)cache.delete(cache.keys().next().value);}requests.clear();deliver(data);}};
  worker.onerror=()=>{if(!disposed)onError('The PDF preview could not be prepared. Try again.');};
  return {
   isCurrent(current){return !disposed&&version===current;},
-  update(quote){if(disposed)return;const current=++version;timers.clearTimeout(timer);onPending();timer=timers.setTimeout(()=>{if(!disposed)worker.postMessage({version:current,quote});},first?0:delay);first=false;},
-  dispose(){disposed=true;version++;timers.clearTimeout(timer);worker.terminate();}
+  update(quote){if(disposed)return;const current=++version,key=JSON.stringify(quote),format=quote.pest?.format||(quote.fumigation?'fumigation':'other'),immediate=previousFormat!==format;previousFormat=format;timers.clearTimeout(timer);onPending();
+   if(cache.has(key)){deliver({...cache.get(key),bytes:cache.get(key).bytes.slice(),version:current});return;}
+   requests.clear();requests.set(current,key);timer=timers.setTimeout(()=>{if(!disposed)worker.postMessage({version:current,quote});},immediate?0:delay);
+  },
+  dispose(){disposed=true;version++;timers.clearTimeout(timer);requests.clear();cache.clear();worker.terminate();}
  };
 }

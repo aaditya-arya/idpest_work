@@ -8,6 +8,22 @@ import {readFileSync} from 'node:fs';
 import {PDFDocument} from 'pdf-lib';
 import {createPestQuotationPDF,createFumigationQuotationPDF,QUOTATION_ASSETS} from './pest-quotation-pdf.mjs';
 
+test('a silent PDF worker falls back instead of leaving the latest format updating forever',async()=>{
+ let watchdog,terminated=false;const replies=[],timers={setTimeout(fn){watchdog=fn;return 1;},clearTimeout(){}},worker={postMessage(){},terminate(){terminated=true;}};
+ const transport=createPreviewTransport({loadWorker:async()=>worker,render:async quote=>({bytes:new Uint8Array([quote.format]),pages:5,sections:{customer:0}}),timers});
+ transport.onmessage=event=>replies.push(event.data);transport.postMessage({version:1,quote:{format:3}});await new Promise(resolve=>setImmediate(resolve));transport.postMessage({version:2,quote:{format:5}});await new Promise(resolve=>setImmediate(resolve));watchdog();await new Promise(resolve=>setImmediate(resolve));
+ assert.equal(terminated,true);assert.equal(replies.length,1);assert.equal(replies[0].version,2);assert.equal(replies[0].bytes[0],5);transport.terminate();
+});
+
+test('format switches bypass typing debounce and revisiting a completed draft uses cached PDF bytes',()=>{
+ const jobs=new Map(),sent=[],results=[];let serial=0;const timers={setTimeout(fn,delay){jobs.set(++serial,{fn,delay});return serial;},clearTimeout(id){jobs.delete(id);}},worker={postMessage:r=>sent.push(r),terminate(){}};
+ const client=createQuotationPreviewClient({worker,timers,onResult:r=>results.push(r),onError:assert.fail});
+ const exporter={pest:{format:'exporter'},customer:'ABC'},detailed={pest:{format:'detailed'},customer:'ABC'};
+ client.update(exporter);assert.equal([...jobs.values()][0].delay,0);[...jobs.values()][0].fn();jobs.clear();worker.onmessage({data:{version:1,bytes:new Uint8Array([3]),pages:3,sections:{customer:0}}});
+ client.update(detailed);assert.equal([...jobs.values()][0].delay,0);[...jobs.values()][0].fn();jobs.clear();worker.onmessage({data:{version:2,bytes:new Uint8Array([5]),pages:5,sections:{customer:0}}});
+ client.update(exporter);assert.equal(jobs.size,0);assert.equal(sent.length,2);assert.equal(results.at(-1).version,3);assert.equal(results.at(-1).pages,3);assert.equal(results.at(-1).bytes[0],3);client.dispose();
+});
+
 test('a blocked worker falls back to a latest-only PDF queue and disposal suppresses results',async()=>{
  let finish,started=0;const results=[];
  const transport=createPreviewTransport({loadWorker:async()=>{throw new Error('SecurityError');},render:async quote=>{started++;if(quote.name==='first')await new Promise(resolve=>{finish=resolve;});return {bytes:new Uint8Array([quote.value]),sections:{customer:0}};}});
