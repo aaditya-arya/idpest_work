@@ -104,7 +104,7 @@ test('Admin overview quotation tiles open their exact Sales queue and existing j
  const summary=pendingQuotationSummary(state);
  for(const stat of summary.stats){
   const card=document.querySelector('.master-metric-quotations'),tile=[...card.querySelectorAll('.glance-stat')].find(b=>b.querySelector('.glance-stat-label').textContent===stat.label);
-  assert.equal(Number(tile.querySelector('strong').textContent),stat.count);assert.ok(tile.querySelector('.glance-stat-watermark[aria-hidden=true]'));
+  assert.equal(Number(tile.querySelector('strong').textContent),stat.count);assert.ok(tile.querySelector('.glance-stat-icon[aria-hidden=true]'));
   await click(tile);assert.equal(document.querySelector('select[aria-label="Commercial stage"]').value,stat.queue);assert.equal(document.querySelectorAll('table[aria-label="Sales quotations"] tbody tr').length,stat.count);await home();
  }
  const payment=document.querySelector('.master-metric-payments');assert.match(payment.querySelector('.glance-hint').textContent,/unpaid invoices/);
