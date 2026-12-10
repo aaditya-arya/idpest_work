@@ -4,11 +4,11 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {seed,current,visible,reason,apply,checkHandoff,missing,MORBI_CASE,migrateWorkspace,visibleEnquiry,day} from './workspace-model.mjs';
 import {navigationFor,startPage,VIEWING_ROLES} from './workspace-navigation.mjs';
-test('15 realistic leads and five distinct role scopes',()=>{const s=seed();assert.equal(s.leads.length,15);for(const id of ['admin','cm','ce','sm','se']){s.active=id;const u=current(s),ls=s.leads.filter(l=>visible(s,u,l));assert.ok(ls.length);if(id==='ce')assert.ok(ls.every(l=>l.owner==='ce'));if(id==='cm')assert.ok(ls.every(l=>l.team==='West'));if(id==='se')assert.ok(ls.every(l=>l.salesOwner==='se'&&l.stage==='Handed off'));if(id==='sm')assert.ok(ls.every(l=>l.team==='West'&&l.stage==='Handed off'))}});
+test('15 realistic leads and four role scopes with shared Sales team visibility',()=>{const s=seed();assert.equal(s.leads.length,15);for(const id of ['admin','cm','ce','sm','se']){s.active=id;const u=current(s),ls=s.leads.filter(l=>visible(s,u,l));assert.ok(ls.length);if(id==='ce')assert.ok(ls.every(l=>l.owner==='ce'));if(id==='cm')assert.ok(ls.every(l=>l.team==='West'));if(id==='se')assert.ok(ls.every(l=>l.team==='West'&&l.stage==='Handed off'));if(id==='sm')assert.ok(ls.every(l=>l.team==='West'&&l.stage==='Handed off'))}});
 test('guided handoff blocks missing fields, locks CRM, and transfers Sales visibility',()=>{let r=apply(seed(),'create',{customer:'Vardhman Export Warehouse'}),s=r.state,id=r.id;assert.equal(missing(s.leads[0]).length,2);r=checkHandoff(s,id);s=r.state;assert.match(r.error,/Missing required/);assert.ok(s.guide.blocked);r=apply(s,'handoff',{id,salesOwner:'se'});assert.match(r.error,/Missing required/);r=apply(s,'edit',{id,customer:'Vardhman Export Warehouse',phone:'9876543210',siteType:'Warehouse',area:30000,service:'Export fumigation',source:'Referral',value:150000});s=r.state;assert.ok(s.guide.completed);s=apply(s,'handoff',{id,salesOwner:'se'}).state;assert.ok(s.guide.handed);assert.match(reason(s,current(s),'edit',s.leads[0]),/locked/);s=apply(s,'switch',{userId:'se'}).state;assert.ok(s.guide.switched);assert.ok(visible(s,current(s),s.leads[0]));assert.equal(reason(s,current(s),'quote',s.leads[0]),'');assert.ok(s.audit.some(a=>a.action==='Handed off to Sales'));});
 test('manager reopen requires reason and removes Sales visibility',()=>{let s=seed(),id='L1004';assert.match(apply(s,'reopen',{id,reason:'Correction'}).error,/Manager/);s.active='cm';assert.match(apply(s,'reopen',{id}).error,/written reason/);s=apply(s,'reopen',{id,reason:'Confirm revised floor area'}).state;assert.equal(s.leads.find(l=>l.id===id).stage,'Contacted');assert.equal(visible(s,s.users.find(u=>u.id==='se'),s.leads.find(l=>l.id===id)),false);assert.match(s.audit[0].detail,/Confirm revised/)});
-test('discount approval is role-specific and editable permission matrix takes effect',()=>{let s=seed();s.active='se';assert.match(apply(s,'approve',{id:'L1004'}).error,/Only Sales Manager/);s.active='sm';s=apply(s,'approve',{id:'L1004'}).state;assert.equal(s.leads.find(l=>l.id==='L1004').quote.status,'Draft');s.active='admin';s=apply(s,'permission',{role:'Sales Executive',cap:'approve',enabled:true}).state;s.active='se';const l=s.leads.find(l=>l.id==='L1004');l.quote.status='Pending approval';assert.equal(reason(s,current(s),'approve',l),'');s=apply(s,'approve',{id:l.id}).state;assert.equal(s.leads.find(x=>x.id===l.id).quote.status,'Draft');});
-test('matrix permissions never bypass scope or lock',()=>{let s=seed();s.active='admin';s=apply(s,'permission',{role:'Sales Executive',cap:'edit',enabled:true}).state;s.active='se';assert.match(reason(s,current(s),'edit',s.leads.find(l=>l.id==='L1004')),/locked/);assert.match(reason(s,current(s),'edit',s.leads.find(l=>l.id==='L1001')),/outside/)});
+test('discount approval is role-specific and editable permission matrix takes effect',()=>{let s=seed();s.active='ce';assert.match(apply(s,'approve',{id:'L1004'}).error,/Only Sales/);s.active='se';s=apply(s,'approve',{id:'L1004'}).state;assert.equal(s.leads.find(l=>l.id==='L1004').quote.status,'Draft');s.active='admin';s=apply(s,'permission',{role:'Sales',cap:'approve',enabled:true}).state;s.active='se';const l=s.leads.find(l=>l.id==='L1004');l.quote.status='Pending approval';assert.equal(reason(s,current(s),'approve',l),'');s=apply(s,'approve',{id:l.id}).state;assert.equal(s.leads.find(x=>x.id===l.id).quote.status,'Draft');});
+test('matrix permissions never bypass scope or lock',()=>{let s=seed();s.active='admin';s=apply(s,'permission',{role:'Sales',cap:'edit',enabled:true}).state;s.active='se';assert.match(reason(s,current(s),'edit',s.leads.find(l=>l.id==='L1004')),/locked/);assert.match(reason(s,current(s),'edit',s.leads.find(l=>l.id==='L1001')),/outside/)});
 test('soft deletion retains record and supports restore; reset restores baseline',()=>{let s=seed();s.active='admin';s=apply(s,'archive',{id:'L1001',reason:'Duplicate enquiry'}).state;assert.equal(s.leads.length,15);assert.ok(s.leads[0].deleted);s=apply(s,'archive',{id:'L1001',reason:'Restore for review'}).state;assert.equal(s.leads[0].deleted,false);assert.equal(seed().audit.length,7)});
 
 test('sent quotation stays locked while Sales can still schedule its site visit',()=>{
@@ -102,7 +102,7 @@ test('Morbi case transfers one linked enquiry through CRM, Sales and an Operatio
  assert.equal(state.orders[0].status,'Withdrawn');assert.equal(state.leads[0].quote,null);assert.equal(state.orders[0].quantity,20);
 });
 
-test('CRM confirmation sends directly to the selected Sales Executive without a manager step',()=>{
+test('CRM confirmation sends directly to the selected Sales without a manager step',()=>{
  const original=seed(),enquiry=original.enquiries[0];
  const result=apply(original,'enquiryReview',{id:enquiry.id,outcome:'Send to Sales',salesOwner:'se2',temperature:'Hot'});
  assert.equal(result.error,undefined);
@@ -113,18 +113,18 @@ test('CRM confirmation sends directly to the selected Sales Executive without a 
  assert.equal(state.enquiries[0].leadId,lead.id);assert.equal(state.enquiries[0].status,'Converted');
  assert.match(reason(state,current(state),'edit',lead),/locked/);
  assert.ok(visible(state,state.users.find(user=>user.id==='se2'),lead));
- assert.equal(visible(state,state.users.find(user=>user.id==='se'),lead),false);
+ assert.equal(visible(state,state.users.find(user=>user.id==='se'),lead),true);assert.equal(visible(state,state.users.find(user=>user.id==='se3'),lead),false);
  assert.ok(state.audit.some(event=>event.action==='Handed off to Sales'&&event.actor==='Riya Patel'));
  assert.ok(!state.audit.some(event=>event.actor==='Meera Desai'));
  assert.match(apply(state,'enquiryReview',{id:enquiry.id,outcome:'Send to Sales',salesOwner:'se2'}).error,/already become a lead/);
  assert.equal(original.leads.length,15);assert.equal(original.enquiries[0].leadId,null);
 });
 
-test('confirmation validates contact, capabilities and an active Sales Executive in the same team',()=>{
+test('confirmation validates contact, capabilities and an active Sales in the same team',()=>{
  const state=seed(),id=state.enquiries[0].id;
- for(const salesOwner of ['cm','sm','se3','unknown']){
+ for(const salesOwner of ['cm','ce','se3','unknown']){
   const result=apply(state,'enquiryReview',{id,outcome:'Send to Sales',salesOwner});
-  assert.match(result.error,/Sales Executive/);assert.equal(result.state.leads.length,15);assert.equal(result.state.enquiries[0].reviews.length,0);
+  assert.match(result.error,/salesperson/);assert.equal(result.state.leads.length,15);assert.equal(result.state.enquiries[0].reviews.length,0);
  }
  state.permissions['CRM Executive'].handoff=false;
  assert.match(apply(state,'enquiryReview',{id,outcome:'Send to Sales',salesOwner:'se'}).error,/cannot hand off/);
@@ -147,9 +147,9 @@ test('role navigation starts with the role’s main task and has no Journey scre
  for(const user of state.users){
   const pages=navigationFor(state,user);
   assert.ok(!pages.some(([page])=>page==='Journey'));
-  assert.equal(startPage(state,user),user.role==='CRM Executive'?'Enquiries':user.role==='Sales Executive'?'Leads':'Overview');
+  assert.equal(startPage(state,user),user.role==='CRM Executive'?'Leads':'Overview');
  }
- assert.deepEqual(VIEWING_ROLES.slice().reverse(),['CRM Executive','CRM Manager','Sales Executive','Sales Manager','Admin']);
+ assert.deepEqual(VIEWING_ROLES.slice().reverse(),['CRM Executive','CRM Manager','Sales','Admin']);
  state.focusCase=MORBI_CASE;assert.equal(migrateWorkspace(state).focusCase,null);
  state.permissions['CRM Executive'].intake=false;assert.equal(startPage(state,state.users.find(user=>user.id==='ce')),'Leads');
 });
@@ -174,9 +174,9 @@ test('Sales visit editing updates assigned lead and linked intake with audit whi
 test('Sales edits enforce scope, capability, field validation, archive and accepted order locks',()=>{
  const state=seed();state.active='se';const id='L1004',values={id,customer:'Sanjivani Hospital',phone:'9851005111'};
  assert.equal(apply(state,'salesEdit',values).error,undefined);
- assert.match(apply(state,'salesEdit',{...values,id:'L1007'}).error,/outside/);
+ assert.match(apply(state,'salesEdit',{...values,id:'L1013'}).error,/outside/);
  for(const invalid of [{email:'invalid'},{pincode:'123'},{quantity:'-1'},{area:'-2'},{value:'Infinity'}])assert.ok(apply(state,'salesEdit',{...values,...invalid}).error);
- state.permissions['Sales Executive'].salesEdit=false;assert.match(apply(state,'salesEdit',values).error,/Sales staff/);state.permissions['Sales Executive'].salesEdit=true;
+ state.permissions['Sales'].salesEdit=false;assert.match(apply(state,'salesEdit',values).error,/Sales staff/);state.permissions['Sales'].salesEdit=true;
  state.leads.find(record=>record.id===id).deleted=true;assert.match(apply(state,'salesEdit',values).error,/Restore/);state.leads.find(record=>record.id===id).deleted=false;
  state.active='sm';assert.equal(apply(state,'salesEdit',{...values,id:'L1007'}).error,undefined);assert.match(apply(state,'salesEdit',{...values,id:'L1013'}).error,/outside/);
  state.active='se';state.leads.find(record=>record.id===id).quote.status='Accepted';const original=structuredClone(state.leads.find(record=>record.id===id));
@@ -186,8 +186,8 @@ test('Sales edits enforce scope, capability, field validation, archive and accep
 test('saved workspaces gain Sales editing without resetting an explicit permission decision',()=>{
  const old=seed();for(const role of Object.keys(old.permissions))delete old.permissions[role].salesEdit;
  old.permissions['CRM Executive'].create=false;
- const migrated=migrateWorkspace(old);assert.equal(migrated.permissions['Sales Executive'].salesEdit,true);assert.equal(migrated.permissions['Sales Manager'].salesEdit,true);assert.equal(migrated.permissions['CRM Executive'].salesEdit,false);assert.equal(migrated.permissions['CRM Executive'].create,false);
- migrated.permissions['Sales Executive'].salesEdit=false;assert.equal(migrateWorkspace(migrated).permissions['Sales Executive'].salesEdit,false);
+ const migrated=migrateWorkspace(old);assert.equal(migrated.permissions['Sales'].salesEdit,true);assert.equal(migrated.permissions['Sales'].salesEdit,true);assert.equal(migrated.permissions['CRM Executive'].salesEdit,false);assert.equal(migrated.permissions['CRM Executive'].create,false);
+ migrated.permissions['Sales'].salesEdit=false;assert.equal(migrateWorkspace(migrated).permissions['Sales'].salesEdit,false);
 });
 
 
@@ -273,11 +273,11 @@ test('direct source editor saves all listed and custom sources without changing 
  assert.match(apply(s,'source',{id,source:'  '}).error,/source/);
  s=apply(s,'handoff',{id,salesOwner:'se'}).state;
  assert.match(apply(s,'source',{id,source:'GOOGLE'}).error,/locked/);
- s.active='se2';assert.match(apply(s,'source',{id,source:'GOOGLE'}).error,/outside/);
+ s.active='se3';assert.match(apply(s,'source',{id,source:'GOOGLE'}).error,/outside/);
  s.active='se';const changed=apply(s,'source',{id,source:'JUSTDIAL'});assert.equal(changed.error,undefined);
- s=changed.state;s.permissions['Sales Executive'].salesEdit=false;
+ s=changed.state;s.permissions['Sales'].salesEdit=false;
  assert.match(apply(s,'source',{id,source:'GOOGLE'}).error,/permissions/);
- s.permissions['Sales Executive'].salesEdit=true;s.leads.find(l=>l.id===id).quote={status:'Accepted'};
+ s.permissions['Sales'].salesEdit=true;s.leads.find(l=>l.id===id).quote={status:'Accepted'};
  assert.match(apply(s,'source',{id,source:'GOOGLE'}).error,/locked/);
 });
 
@@ -311,7 +311,7 @@ test('Admin ownership history separates assignment, editor and original CRM resp
  s.users.find(u=>u.id==='ce').name='Updated staff name';
  assert.equal(view.history[2].assignment.fromName,'Riya Patel');
  assert.deepEqual(migrateWorkspace(s).audit,s.audit);
- s.active='ce2';assert.match(apply(s,'assign',{id,owner:'se',reason:'Try change'}).error,/managers|Admin/);
+ s.active='ce2';assert.match(apply(s,'assign',{id,owner:'se',reason:'Try change'}).error,/reassignment is disabled/);
  s.active='admin';assert.match(apply(s,'assign',{id,owner:'se3',reason:'Different team'}).error,/department and team/);
 });
 

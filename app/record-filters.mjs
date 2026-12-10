@@ -1,15 +1,16 @@
+import {quotationStatus} from './sales-domain.mjs';
 import {customerType} from './customer-type.mjs';
 export const recordKind=record=>record.kind||(record.person&&!record.stage?'enquiry':'lead');
-export const recordOwner=record=>recordKind(record)!=='enquiry'&&record.stage==='Handed off'?record.salesOwner:record.owner;
+export const recordOwner=record=>record.department==='Sales'||recordKind(record)!=='enquiry'&&record.stage==='Handed off'?record.salesOwner||record.owner:record.owner;
 export const expiryContext=context=>['quotations','pipeline','expiring','awaiting','approvals'].includes(context);
-export const visitContext=(role,context)=>context==='visits'||role.startsWith('Sales')&&context==='leads';
+export const visitContext=(role,context)=>context==='visits'||role.startsWith('Sales')&&['leads','unquoted'].includes(context);
 export function recordDate(record,{role='',context=''}={}){
  return expiryContext(context)?record.quote?.expiry:visitContext(role,context)?record.visit:['handed','sales'].includes(context)?record.handedAt:record.followUp;
 }
 export function recordStatus(record,{role='',context=''}={}){
  if(record.deleted)return 'Archived';
  if(recordKind(record)==='enquiry')return record.status||'Not set';
- return role.startsWith('Sales')||expiryContext(context)||['handed','sales'].includes(context)?record.quote?.status||'Needs quotation':record.stage||'Not set';
+ return role.startsWith('Sales')||expiryContext(context)||['handed','sales'].includes(context)?quotationStatus(record,new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Kolkata',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date())):record.stage||'Not set';
 }
 export function filterRecords(records,filters={},options={}){
  const {query='',status='All',type='All',owner='All',source='All',date='All',today,leadType='All'}=filters;

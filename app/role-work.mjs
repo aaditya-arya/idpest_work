@@ -1,9 +1,9 @@
-import {day} from './workspace-model.mjs';
+import {day,net} from './workspace-model.mjs';
 const money=value=>new Intl.NumberFormat('en-IN',{style:'currency',currency:'INR',maximumFractionDigits:0}).format(value);
 
 // Inputs are already scoped by the workspace's ownership and team rules.
 export function roleWork({user, leads = [], enquiries = []}, today = day()) {
-  const active = leads.filter(record => !record.deleted);
+  const active = leads.filter(record => !record.deleted&&record.salesStage!=='Lost');
   const leadWork = active.filter(record => ['New','Contacted','Qualified'].includes(record.stage));
   const enquiryWork = enquiries.filter(record => ['New','Follow-up'].includes(record.status));
   const leadRows = records => records.map(record => ({...record,kind:'lead'}));
@@ -20,7 +20,7 @@ export function roleWork({user, leads = [], enquiries = []}, today = day()) {
   const expiryDate = new Date(today + 'T12:00:00Z'); expiryDate.setUTCDate(expiryDate.getUTCDate() + 3);
   const expiring = quotes.filter(record => record.quote.status !== 'Accepted' && record.quote.expiry && record.quote.expiry <= expiryDate.toISOString().slice(0,10)).sort((a,b) => a.quote.expiry.localeCompare(b.quote.expiry));
   const openQuotes = quotes.filter(record => record.quote.status !== 'Accepted');
-  const quotedValue = openQuotes.reduce((total, record) => total + record.quote.amount*(1-record.quote.discount/100),0);
+  const quotedValue = openQuotes.reduce((total, record) => total + net(record),0);
   const crmValue = leadWork.reduce((total, record) => total + (Number(record.value)||0),0);
   const metric = (id, label, records, hint, tone = '', value = records.length, currency = false) => ({id,label,records,hint,tone,value,currency});
   let metrics;
@@ -36,7 +36,7 @@ export function roleWork({user, leads = [], enquiries = []}, today = day()) {
     metric('leads','Open leads',leadRows(leadWork),money(crmValue)+' estimated pipeline'),
     metric('handed','Sent to Sales',leadRows(handed),'Confirmed requirements handed off','dark')
   ];
-  else if (user.role === 'Sales Executive') metrics = [
+  else if (user.role === 'Sales') metrics = [
     metric('unquoted','Needs quotation',leadRows(unquoted),'New handoffs ready for pricing','blue'),
     metric('visits','Upcoming visits',leadRows(visits),'Today and the next site visits'),
     metric('awaiting','Awaiting customer',leadRows(awaiting),money(quotedValue)+' open quoted pipeline','dark'),
@@ -48,5 +48,5 @@ export function roleWork({user, leads = [], enquiries = []}, today = day()) {
     metric('unquoted','Needs quotation',leadRows(unquoted),'Team handoffs not yet quoted','blue'),
     metric('expiring','Quotes expiring',leadRows(expiring),'Expired or due within three days')
   ];
-  return {metrics, overdue, due, followUps, leadWork, enquiryWork, handed, pending, awaiting, visits, expiring};
+  return {metrics, quotedValue, overdue, due, followUps, leadWork, enquiryWork, handed, pending, awaiting, visits, expiring};
 }

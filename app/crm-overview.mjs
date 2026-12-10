@@ -1,10 +1,10 @@
-import {day, isBusinessActivity, STAGES} from './workspace-model.mjs';
+import {day,net,isBusinessActivity,STAGES} from './workspace-model.mjs';
 
 // CRM figures use the same browser records as the intake and lead screens.
 export function crmOverview(state, {team = 'All', today = day()} = {}) {
   const inTeam = record => team === 'All' || record.team === team;
-  const leads = state.leads.filter(lead => !lead.deleted && inTeam(lead));
-  const enquiries = state.enquiries.filter(inTeam);
+  const leads = state.leads.filter(lead => !lead.deleted && lead.originDepartment!=='Sales' && inTeam(lead));
+  const enquiries = state.enquiries.filter(record=>record.department!=='Sales'&&inTeam(record));
   const openEnquiries = enquiries.filter(record => ['New', 'Follow-up'].includes(record.status));
   const openLeads = leads.filter(record => ['New', 'Contacted', 'Qualified'].includes(record.stage));
   const handed = leads.filter(record => record.stage === 'Handed off');
@@ -14,7 +14,7 @@ export function crmOverview(state, {team = 'All', today = day()} = {}) {
   const attention = due.filter(record => (record.followUp && record.followUp <= today) || (record.kind === 'enquiry' && record.status === 'New'))
     .sort((a, b) => (a.followUp || today).localeCompare(b.followUp || today));
   const pipeline = leads.filter(record => record.stage !== 'Lost' && record.quote?.status !== 'Accepted')
-    .reduce((sum, record) => sum + (record.quote ? Number(record.quote.amount) * (1 - Number(record.quote.discount) / 100) : Number(record.value) || 0), 0);
+    .reduce((sum, record) => sum + (record.quote ? net(record) : Number(record.value) || 0), 0);
   const workload = state.users.filter(user => user.active && ['CRM Executive','CRM Manager'].includes(user.role) && inTeam(user))
     .map(user => ({...user, enquiries: openEnquiries.filter(record => record.owner === user.id).length, leads: openLeads.filter(record => record.owner === user.id).length, overdue: overdue.filter(record => record.owner === user.id).length}));
   const sources = [...new Set([...enquiries, ...leads].map(record => record.source || 'Not captured'))].map(source => ({

@@ -22,7 +22,7 @@ export function createWorkspaceMotion({getDocument=()=>globalThis.document,getWi
    }
    return names;
   };
-  const markEntered=()=>{for(const element of doc.querySelectorAll?.('.content,.master-view,.record-drawer.dialog,.record-tab-panel,.sidebar-theme-toggle>svg')||[])element.dataset.motionEntered='true';};
+  const markEntered=()=>{for(const element of doc.querySelectorAll?.('.content,.master-view,.record-drawer.dialog,.record-tab-panel,.crm-profile-panel,.sidebar-theme-toggle>svg')||[])element.dataset.motionEntered='true';};
   let complete;const done=new Promise(resolve=>{complete=resolve;});
   const entry={apply:()=>{if(!applied){applied=true;inCommit=true;try{commit(update);
     // Pointer feedback belongs to its old control, never the newly opened view.
@@ -40,13 +40,15 @@ export function createWorkspaceMotion({getDocument=()=>globalThis.document,getWi
   if(!['theme','drawer','records','resize'].includes(kind)){
    // No fullscreen snapshot, no sidebar remount, and no delayed navigation.
    root.dataset.motionFallback=kind;entry.apply();
-   const surface=doc.querySelector?.(kind==='tab'?'.record-drawer .record-tab-panel':'.workspace-shell .content');
+   const selector=kind==='tab'?'.record-drawer .record-tab-panel':kind==='module'?'.admin-sales-body':kind==='collection'?'.sales-table-results':kind==='chart'?'.sales-history-chart':'.workspace-shell .content';
+   const crmSurface=kind==='tab'?'.record-drawer .crm-profile-panel':kind==='module'?'.crm-experience':null;
+   const surface=doc.querySelector?.(selector)||(crmSurface&&doc.querySelector?.(crmSurface))||doc.querySelector?.('.workspace-shell .content');
    if(typeof surface?.animate!=='function'){win.setTimeout(entry.clean,320);return done;}
    delete root.dataset.motionFallback;markEntered();
-   const distance=kind==='role'?0:kind==='tab'?3:8;
+   const distance=kind==='role'?0:kind==='tab'?3:kind==='collection'?12:8;
    const transform=kind==='tab'?`translateY(${distance}px)`:`translateX(${direction==='back'?-distance:distance}px)`;
    try{
-    entry.animation=surface.animate([{opacity:kind==='role'?.65:.78,transform},{opacity:1,transform:'none'}],{duration:kind==='tab'?180:kind==='role'?260:240,easing:'cubic-bezier(.22,.72,.18,1)'});
+    entry.animation=surface.animate([{opacity:kind==='role'?.65:kind==='collection'?.25:.78,transform},{opacity:1,transform:'none'}],{duration:kind==='tab'?180:kind==='role'?260:kind==='module'?360:kind==='collection'?280:240,easing:'cubic-bezier(.22,.72,.18,1)'});
     entry.animation.finished.then(entry.clean,entry.clean);
    }catch{entry.clean();}
    return done;
@@ -68,7 +70,7 @@ export function createWorkspaceMotion({getDocument=()=>globalThis.document,getWi
     markEntered();
     try{
      const distance=win.innerWidth-surface.getBoundingClientRect().left+24;
-     entry.animation=surface.animate([{transform:'none',opacity:1},{transform:'translateX(-12px)',opacity:1,offset:.15},{transform:`translateX(${distance}px)`,opacity:0}],{duration:280,easing:'cubic-bezier(.4,0,.6,1)',fill:'forwards'});
+     entry.animation=surface.animate([{transform:'none',opacity:1},{transform:'translateX(-12px)',opacity:1,offset:.15},{transform:`translateX(${distance}px)`,opacity:0}],{duration:360,easing:'cubic-bezier(.32,0,.2,1)',fill:'forwards'});
      entry.animation.finished.then(()=>{entry.apply();entry.clean();},()=>{entry.apply();entry.clean();});
     }catch{entry.apply();entry.clean();}
     return done;
@@ -92,7 +94,7 @@ export function createWorkspaceMotion({getDocument=()=>globalThis.document,getWi
       const afterRadius=win.getComputedStyle?.(next).borderRadius;
       frames=[{...bounds(before),...(beforeRadius?{borderRadius:beforeRadius}:{})},{...bounds(after),...(afterRadius?{borderRadius:afterRadius}:{})}];
      }
-     entry.animation=next.animate(frames,{duration:kind==='resize'?420:340,easing:kind==='resize'?'cubic-bezier(.2,.8,.2,1)':'cubic-bezier(.22,.72,.18,1)',composite:'replace'});
+     entry.animation=next.animate(frames,{duration:420,easing:kind==='resize'?'cubic-bezier(.2,.8,.2,1)':'cubic-bezier(.22,.72,.18,1)',composite:'replace'});
      entry.animation.finished.then(entry.clean,entry.clean);
     }catch{entry.clean();}
     return done;

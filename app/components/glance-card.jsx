@@ -1,34 +1,16 @@
 'use client';
-import RecordRow from './record-row';
+import {ArrowUpRight,CheckCheck,LoaderCircle,Clock3,CalendarDays,CalendarClock,AlarmClock,FilePenLine,ShieldCheck,Send} from 'lucide-react';
 
-const money=value=>new Intl.NumberFormat('en-IN',{style:'currency',currency:'INR',maximumFractionDigits:0}).format(value);
-const shortDate=value=>value?new Date(value.length===10?`${value}T12:00:00+05:30`:value).toLocaleDateString('en-IN',{timeZone:'Asia/Kolkata',day:'numeric',month:'short'}):'Not scheduled';
-export const previewColumn=context=>({overdue:'Follow-up',today:'Follow-up',visits:'Visit',expiring:'Expiry',awaiting:'Expiry',pipeline:'Value',approvals:'Discount'}[context]||'Status');
+const statIcons={completed:CheckCheck,progress:LoaderCircle,pending:Clock3,overdue:AlarmClock,today:CalendarDays,upcoming:CalendarClock,draft:FilePenLine,approval:ShieldCheck,customer:Send};
 
-// Callers supply records from the same scoped collection used for the total.
-export function workspacePreview(record, context) {
-  const enquiry=record.kind==='enquiry';
-  const detail=context==='visits'?`Visit ${shortDate(record.visit)}`
-    :context==='expiring'?`Expires ${shortDate(record.quote?.expiry)}`
-    :['overdue','today'].includes(context)?`Follow-up ${shortDate(record.followUp)}`
-    :enquiry?[record.person,record.source].filter(Boolean).join(' · ')
-    :[record.contact,record.service].filter(Boolean).join(' · ');
-  const trailing=context==='pipeline'?money(record.quote?record.quote.amount*(1-record.quote.discount/100):record.value||0)
-    :context==='approvals'?`${record.quote?.discount || 0}% discount`
-    :context==='visits'?shortDate(record.visit)
-    :['awaiting','expiring'].includes(context)?shortDate(record.quote?.expiry)
-    :['overdue','today'].includes(context)?shortDate(record.followUp)
-    :record.quote?.status || record.status || record.stage;
-  return {id:`${record.kind || 'lead'}-${record.id}`,title:record.customer||record.company||record.person,detail:detail||record.phone,trailing,record};
-}
-
-export default function GlanceCard({title,value,hint,Icon,rows=[],onOpen,onOpenRow,className='',selected,children,columnLabel='Status',empty='Nothing waiting in this view.'}) {
-  return <section className={`glance-card ${className}`} aria-label={title} data-selected={selected || undefined} onClick={event=>{if(!event.target.closest('button,a,input,select,textarea,summary,tr'))onOpen()}}>
-    <button type="button" className="glance-open" onClick={onOpen} aria-pressed={selected}>
-      <span className="glance-symbol" aria-hidden="true"><Icon size={30}/></span><span className="glance-title">{title}</span>
-      <strong className="glance-value">{value}</strong><span className="glance-hint">{hint}</span>
+export default function GlanceCard({title,value,hint,Icon,stats=[],onOpen,onOpenStat,className='',selected,selectedStat,children}) {
+  const currency=String(value).includes('₹');
+  return <section className={`glance-card ${className}`} aria-label={title} data-selected={selected || undefined}>
+    <button type="button" className="glance-open" onClick={onOpen} aria-label={`View all ${title.toLowerCase()}: ${value}${currency?'':' records'}`}>
+      <span className="glance-symbol" aria-hidden="true"><Icon size={30} strokeWidth={1.7}/></span><span className="glance-title">{title}</span>
+      <ArrowUpRight className="glance-open-arrow" size={18} aria-hidden="true"/>
+      {currency&&<strong className="glance-value glance-currency" title={String(value)}>{value}</strong>}{hint&&<span className="glance-hint" title={hint}>{hint}</span>}
     </button>
-    {children || <div className="glance-preview">{!!rows.length&&<table aria-label={`${title} preview`}><thead><tr><th scope="col">Customer</th><th scope="col">{columnLabel}</th></tr></thead><tbody>{rows.slice(0,5).map(row=>{const description=[row.title,row.detail,row.trailing].filter(Boolean).join(' · ');return <RecordRow recordId={row.record.id} key={row.id} onOpen={()=>onOpenRow(row.record)}><td><button type="button" title={description} aria-label={description} onClick={()=>onOpenRow(row.record)}>{row.title}</button></td><td><span className="glance-stage" data-stage={row.trailing}>{row.trailing||'—'}</span></td></RecordRow>})}</tbody></table>}{!rows.length&&<p className="glance-empty">{empty}</p>}</div>}
-    {!!rows.length&&<button type="button" className="glance-all" onClick={onOpen}><span>{rows.length>5?`Showing 5 of ${rows.length}`:`${rows.length} ${rows.length===1?'record':'records'}`}</span><strong>View all</strong></button>}
+    {children || <div className="glance-stats" role="group" aria-label={`${title} breakdown`} style={{'--glance-columns':stats.length>3?2:Math.max(1,stats.length)}}>{stats.map(stat=>{const StatIcon=stat.Icon||statIcons[stat.id]||Icon;return <button key={stat.id} type="button" className="glance-stat" data-tone={stat.tone} aria-pressed={!!selected&&selectedStat===stat.id} aria-label={`${title}: ${stat.label}, ${stat.count} records${stat.hint?', '+stat.hint:''}`} onClick={()=>onOpenStat(stat)}><span className="glance-stat-watermark" aria-hidden="true"><StatIcon size={100} strokeWidth={1.25}/></span><strong>{stat.count}</strong><span className="glance-stat-label">{stat.label}</span>{stat.hint&&<small>{stat.hint}</small>}<ArrowUpRight className="glance-stat-arrow" size={14} aria-hidden="true"/></button>;})}</div>}
   </section>;
 }

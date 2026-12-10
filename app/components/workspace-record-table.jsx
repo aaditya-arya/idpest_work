@@ -1,7 +1,7 @@
 'use client';
 import {useState} from 'react';
 import {CustomerTypeBadge,CustomerTypeFilter} from './customer-type-controls';
-import {day} from '../workspace-model.mjs';
+import {day,net} from '../workspace-model.mjs';
 import {filterCustomerType} from '../customer-type.mjs';
 import {recordKind,recordOwner,recordStatus,recordDate,filterRecords,expiryContext,visitContext} from '../record-filters.mjs';
 import TableFilters from './table-filters';
@@ -20,7 +20,7 @@ export default function WorkspaceRecordTable({records=[],users=[],role='',contex
  const filters={query,status,type,owner,source,date,today,leadType};
  const matching=filterRecords(records,{...filters,type:'All'},options),filtered=filterCustomerType(matching,type);
  const preview=limit?filtered.slice(0,limit):filtered;
- const statuses=['All',...(sales?['Needs quotation','Draft','Pending approval','Awaiting customer','Accepted']:[...new Set(records.filter(record=>!record.deleted).map(record=>recordStatus(record,options)))]),...(!sales&&context==='leads'?['Overdue']:[]),...(records.some(record=>record.deleted)?['Archived']:[])];
+ const statuses=['All',...(sales?['Needs quotation','Draft','Pending approval','Awaiting customer','Negotiation','Rejected','Expired','Accepted']:[...new Set(records.filter(record=>!record.deleted).map(record=>recordStatus(record,options)))]),...(!sales&&context==='leads'?['Overdue']:[]),...(records.some(record=>record.deleted)?['Archived']:[])];
  if(!statuses.includes(status))statuses.push(status);
  const ownerIds=[...new Set(records.map(recordOwner).filter(Boolean))];
  const selects=[{label:'Status',value:status,values:statuses,onChange:setStatus},...(manager?[{label:'Owner',value:owner,values:[{value:'All',label:'All owners'},...ownerIds.map(id=>({value:id,label:users.find(user=>user.id===id)?.name||'Unassigned'}))],onChange:setOwner}]:[]),{label:'Source',value:source,values:['All',...new Set(records.map(record=>record.source).filter(Boolean))],onChange:setSource},{label:'Type',value:leadType,values:['All',...new Set(records.map(record=>record.leadType||(recordKind(record)==='enquiry'?'ENQUIRY':'')).filter(Boolean))],onChange:setLeadType},{label:dateLabel,value:date,values:['All','Today','Overdue','Next 7 days','Not scheduled'],onChange:setDate}];
@@ -32,7 +32,7 @@ export default function WorkspaceRecordTable({records=[],users=[],role='',contex
    const late=!record.deleted&&!expiry&&!visits&&!handoff&&date&&date<today&&(enquiry?['New','Follow-up'].includes(record.status):['New','Contacted','Qualified'].includes(record.stage));
    const owner=users.find(person=>person.id===recordOwner(record))?.name||'Unassigned';
    const open=()=>onOpen(enquiry?'enquiryReview':'detail',record);
-   return <RecordRow recordId={record.id} key={`${recordKind(record)}-${record.id}`} data-selected={record.id===selectedId||undefined} onOpen={open}><td><button type="button" className="record" onClick={open}>{record.customer||record.company||record.person}</button></td><td>{record.phone||'—'}</td><td><CustomerTypeBadge record={record}/></td><td>{record.leadType||(enquiry?'ENQUIRY':'Not set')}</td><td><span className={`badge ${status.toLowerCase().replaceAll(' ','-')}`}>{status}</span></td>{context==='approvals'&&<td>{record.quote?.discount||0}%</td>}<td>{record.source||'—'}</td><td className={late?'red':undefined}>{dateText(date)}</td>{showValue&&<td>{record.quote?money(record.quote.amount*(1-record.quote.discount/100)):record.value?money(record.value):'—'}</td>}{manager&&<td>{owner}</td>}{showSalesAssignment&&<td>{enquiry?'—':users.find(person=>person.id===record.salesOwner)?.name||'Unassigned'}{!enquiry&&record.salesOwner&&record.stage!=='Handed off'&&<small className="muted">Planned</small>}</td>}{renderAction&&<td>{renderAction(record)}</td>}</RecordRow>;
+   return <RecordRow recordId={record.id} key={`${recordKind(record)}-${record.id}`} data-selected={record.id===selectedId||undefined} onOpen={open}><td><button type="button" className="record" onClick={open}>{record.customer||record.company||record.person}{record.example&&<small className="example-badge">Sample</small>}</button></td><td>{record.phone||'—'}</td><td><CustomerTypeBadge record={record}/></td><td>{record.leadType||(enquiry?'ENQUIRY':'Not set')}</td><td><span className={`badge ${status.toLowerCase().replaceAll(' ','-')}`}>{status}</span></td>{context==='approvals'&&<td>{record.quote?.discount||0}%</td>}<td>{record.source||'—'}</td><td className={late?'red':undefined}>{dateText(date)}</td>{showValue&&<td>{record.quote?money(net(record)):record.value?money(record.value):'—'}</td>}{manager&&<td>{owner}</td>}{showSalesAssignment&&<td>{enquiry?'—':users.find(person=>person.id===record.salesOwner)?.name||'Unassigned'}{!enquiry&&record.salesOwner&&record.stage!=='Handed off'&&<small className="muted">Planned</small>}</td>}{renderAction&&<td>{renderAction(record)}</td>}</RecordRow>;
   })}</tbody>
  </table>{!filtered.length&&<p className="emptytext">{empty}</p>}{!!limit&&filtered.length>limit&&<p className="table-preview-caption">Showing {limit} of {filtered.length} matching records</p>}</div></div>;
 }

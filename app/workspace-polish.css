@@ -1,0 +1,39 @@
+/* Keep CRM work above the fold without reducing the reading size. */
+.crm-experience .crm-leads-heading{min-height:46px;margin:0 0 14px;gap:16px;flex-direction:row;align-items:center}
+.crm-leads-heading h1{margin:0;font-size:28px}
+.crm-leads-heading .actions{gap:9px}
+.crm-leads-heading .actions>button{min-height:41px;padding:9px 14px}
+.crm-experience .table-filters{padding:12px 18px}
+.crm-experience .table-filter-controls{grid-template-columns:minmax(180px,1.6fr) repeat(var(--filter-select-count,3),minmax(100px,1fr));gap:10px}
+.crm-experience .table-filter-controls>label{gap:5px}
+.crm-experience .table-filter-search{grid-column:auto}
+.crm-experience .table-filter-controls :is(input,.workspace-select-trigger){height:41px;min-height:41px;padding-block:8px}
+.crm-experience .table-filter-summary{margin-top:8px;min-height:18px}
+.crm-experience .table-filter-summary .muted{font-size:13px}
+.crm-register .crm-queue-tabs{padding:12px 18px;gap:7px}
+.crm-register .crm-queue-tabs>button{min-height:36px;padding:8px 12px}
+
+/* Watermarks are clipped by the tiles; they never intercept a click or focus. */
+:root .workspace-shell .glance-card button.glance-stat{overflow:hidden;isolation:isolate}
+.workspace-shell .glance-stat>.glance-stat-watermark{position:absolute;right:-29px;top:50%;transform:translateY(-50%);width:100px;height:100px;display:block;opacity:.11;pointer-events:none;z-index:-1;color:inherit}
+.glance-stat-watermark>svg{display:block;width:100px;height:100px}
+:root[data-theme=dark] .workspace-shell .glance-stat>.glance-stat-watermark{opacity:.15}
+:root .workspace-shell .master-metric-payments .glance-open{flex:0;min-height:86px;grid-template-columns:30px minmax(0,1fr) auto 18px;align-items:center;gap:7px 10px}
+.master-metric-payments .glance-open .glance-open-arrow{grid-column:4}
+.master-metric-payments .glance-open .glance-currency{grid-column:3;grid-row:1;font-size:27px;align-self:center;white-space:nowrap}
+.master-metric-payments .glance-open .glance-hint{grid-column:1/-1;font-size:13px;margin:2px 0 0;opacity:.8}
+.master-metric-payments .glance-stats{flex:1;align-items:stretch}
+:root .workspace-shell .master-metric-payments button.glance-stat{min-height:126px;justify-content:center;gap:8px}
+.master-metric-payments .glance-stat>small{font-size:17px;font-weight:550;opacity:1;font-variant-numeric:tabular-nums}
+@container workspace (max-width:760px){
+ .crm-experience .table-filter-controls{grid-template-columns:repeat(2,minmax(0,1fr))}
+ .crm-experience .table-filter-search{grid-column:1/-1}
+}
+@media(max-width:650px){
+ .crm-experience .crm-leads-heading{align-items:flex-start;flex-wrap:wrap}
+ .crm-leads-heading .actions{flex-wrap:wrap}
+ :root .workspace-shell .master-metric-payments .glance-open{grid-template-columns:30px minmax(0,1fr) 18px}
+ .master-metric-payments .glance-open .glance-open-arrow{grid-column:3}
+ .master-metric-payments .glance-open .glance-currency{grid-column:1/-1;grid-row:2}
+ .master-metric-payments .glance-open .glance-hint{grid-row:3}
+}

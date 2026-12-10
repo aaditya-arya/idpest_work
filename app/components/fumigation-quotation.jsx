@@ -2,37 +2,42 @@
 import {useId} from 'react';
 import {Plus,Trash2,FlaskConical,Package,FileText} from 'lucide-react';
 import EditableLeadDropdown from './editable-lead-dropdown';
+import WorkspaceSelect from './workspace-select';
+import QuotationConditions from './quotation-conditions';
+import {commercialTotals} from '../sales-pricing.mjs';
 import {FUMIGATION_MASTER,PACKING_MASTER,newQuotationLine,quotationTotals,lineAmount,quotationMoney as money} from '../fumigation-quotation.mjs';
 
 function Choice({label,options,value,onChange,required=false}) {
  return <EditableLeadDropdown label={label} options={options} value={value} onChange={onChange} required={required}/>;
 }
-function QuotationLine({line,index,packing,onChange,onRemove,canRemove}) {
+function QuotationLine({line,index,packing,onChange,onRemove,canRemove,rates=[]}) {
  const id=useId(),master=packing?PACKING_MASTER:FUMIGATION_MASTER;
+ const selected=rates.find(rate=>rate.id===line.rateId);
  const choice=(label,key,required=false)=><Choice label={label} options={master[key]||[]} value={line[key]} onChange={value=>onChange({...line,[key]:value})} required={required}/>;
  return <fieldset className="quotation-line"><legend>{packing?'Packing service':'Fumigation service'} {index+1}</legend>
   <div className="quotation-line-heading"><span>{line.particular||'Select a service particular'}</span><button type="button" className="quotation-icon-button" aria-label={`Remove ${packing?'packing':'fumigation'} line ${index+1}`} disabled={!canRemove} onClick={onRemove}><Trash2 size={17}/></button></div>
   <div className="quotation-line-fields">
+   {!packing&&rates.length>0&&<label>Approved rate<WorkspaceSelect value={line.rateId||''} onChange={event=>{const rate=rates.find(item=>item.id===event.target.value);onChange({...line,rateId:rate?.id||'',...(rate?{rate:rate.rate,ratePer:rate.unit,quantity:Math.max(Number(line.quantity)||1,rate.minimum)}:{})});}}><option value="">Select rate / manual entry</option>{rates.map(rate=><option value={rate.id} key={rate.id}>{rate.code} · {money(rate.rate)} · {rate.unit}</option>)}</WorkspaceSelect></label>}
    {choice('Service particular','particular',true)}
    {packing?<>{choice('Service type','serviceType')}{choice('Material','material')}{choice('Size','size')}</>:<>{choice('Fumigant','fumigant')}{choice('Dose rate','dose')}{choice('Country','country')}</>}
-   <label htmlFor={`${id}-rate`}>Rate (₹)<input id={`${id}-rate`} aria-label={`Rate for ${packing?'packing':'fumigation'} line ${index+1}`} type="number" min="0" step="0.01" required value={line.rate} onChange={event=>onChange({...line,rate:event.target.value})} placeholder="Enter rate"/></label>
-   {choice('Rate per','ratePer',true)}
-   <label htmlFor={`${id}-quantity`}>Quantity<input id={`${id}-quantity`} type="number" min="0.001" step="0.001" required value={line.quantity} onChange={event=>onChange({...line,quantity:event.target.value})}/></label>
+   <label htmlFor={`${id}-rate`}>Rate (₹)<input id={`${id}-rate`} aria-label={`Rate for ${packing?'packing':'fumigation'} line ${index+1}`} type="number" min="0" step="0.01" required readOnly={!!selected} value={line.rate} onChange={event=>onChange({...line,rate:event.target.value})} placeholder="Enter rate"/></label>
+   {selected?<label>Rate per<input readOnly value={selected.unit}/></label>:choice('Rate per','ratePer',true)}
+   <label htmlFor={`${id}-quantity`}>Quantity<input id={`${id}-quantity`} type="number" min={selected?.minimum||'0.001'} step="0.001" required value={line.quantity} onChange={event=>onChange({...line,quantity:event.target.value})}/></label>
    {packing?<label htmlFor={`${id}-remarks`}>Remarks (optional)<input id={`${id}-remarks`} value={line.remarks} onChange={event=>onChange({...line,remarks:event.target.value})} placeholder="Add a remark"/></label>:choice('Remarks (optional)','remarks')}
   </div>
   <div className="quotation-line-total"><small>Quantity × rate per selected unit</small><strong>{line.rate===''?'Rate not entered':money(lineAmount(line)||0)}</strong></div>
  </fieldset>;
 }
 
-export function FumigationQuotationEditor({draft,onChange,discount,preview}) {
+export function FumigationQuotationEditor({draft,onChange,discount,preview,rates=[],wizard=false,step}) {
  const totals=quotationTotals(draft,discount),terms=draft.terms;
  const change=(key,value)=>onChange({...draft,[key]:value});
  const updateLine=(key,index,line)=>change(key,draft[key].map((item,i)=>i===index?line:item));
  const section=(packing=false)=>{
   const key=packing?'packingLines':'lines',Icon=packing?Package:FlaskConical;
-  return <section className="quotation-editor-section"><div className="quotation-section-heading"><div><Icon size={21}/><h3>{packing?'Packing & related services':'Fumigation services'}</h3></div><button type="button" onClick={()=>change(key,[...draft[key],newQuotationLine(packing)])}><Plus size={16}/>Add {packing?'packing':'service'} line</button></div>
+  return <section className="quotation-editor-section" data-quote-step={wizard?'services':undefined} hidden={wizard&&step!=='services'}><div className="quotation-section-heading"><div><Icon size={21}/><h3>{packing?'Packing & related services':'Fumigation services'}</h3></div><button type="button" onClick={()=>change(key,[...draft[key],newQuotationLine(packing)])}><Plus size={16}/>Add {packing?'packing':'service'} line</button></div>
    {!packing&&<p className="form-intro">Choose each field independently. Enter quantities in the selected rate unit; no fumigant or dose is chosen automatically.</p>}
-   {draft[key].map((line,index)=><QuotationLine key={line.id} line={line} index={index} packing={packing} onChange={value=>updateLine(key,index,value)} canRemove={packing||draft[key].length>1} onRemove={()=>change(key,draft[key].filter((_,i)=>i!==index))}/>)}
+   {draft[key].map((line,index)=><QuotationLine key={line.id} line={line} index={index} packing={packing} rates={packing?[]:rates} onChange={value=>updateLine(key,index,value)} canRemove={packing||draft[key].length>1} onRemove={()=>change(key,draft[key].filter((_,i)=>i!==index))}/>)}
    {packing&&!draft[key].length&&<p className="quotation-empty">Add palletization, lashing, choking or other related work only when required.</p>}
    {(!packing||draft[key].length>0)&&<label>{packing?'Packing note (optional)':'Fumigation note (optional)'}<textarea value={draft[packing?'packingNotes':'notes']} onChange={event=>change(packing?'packingNotes':'notes',event.target.value)} placeholder="Add a note for this section"/></label>}
   </section>;
@@ -40,13 +45,10 @@ export function FumigationQuotationEditor({draft,onChange,discount,preview}) {
  return <div className="fumigation-quotation-editor">
   <input type="hidden" name="fumigationQuotation" value={JSON.stringify(draft)}/><input type="hidden" name="amount" value={totals.subtotal}/>
   {section()}{section(true)}
-  <details className="quotation-conditions"><summary>Terms & conditions <span>{terms.filter(term=>term.selected).length} selected</span></summary><p className="form-intro">Only selected conditions appear on the quotation. Edit the wording or add your own.</p><div className="quotation-condition-tools"><button type="button" onClick={()=>change('terms',terms.map(term=>({...term,selected:true})))}>Select all</button><button type="button" onClick={()=>change('terms',terms.map(term=>({...term,selected:false})))}>Clear selection</button></div>
-   {terms.map((term,index)=><div className="quotation-condition" key={term.id}><label><input type="checkbox" checked={term.selected} onChange={event=>change('terms',terms.map((item,i)=>i===index?{...item,selected:event.target.checked}:item))}/><span>Include condition {index+1}</span></label><textarea aria-label={`Condition ${index+1}`} rows={2} value={term.text} onChange={event=>change('terms',terms.map((item,i)=>i===index?{...item,text:event.target.value}:item))}/><button type="button" className="quotation-icon-button" aria-label={`Remove condition ${index+1}`} onClick={()=>change('terms',terms.filter((_,i)=>i!==index))}><Trash2 size={16}/></button></div>)}
-   <button type="button" onClick={()=>change('terms',[...terms,{id:crypto.randomUUID(),text:'',selected:true}])}><Plus size={16}/>Add condition</button>
-  </details>
-  <details className="quotation-conditions"><summary>Letterhead & signatory</summary><div className="formgrid"><label>Company name<input required value={draft.companyName} onChange={event=>change('companyName',event.target.value)}/></label><label>Authorized signatory<input required value={draft.signatory} onChange={event=>change('signatory',event.target.value)}/></label></div><label>Company address<textarea value={draft.companyAddress} onChange={event=>change('companyAddress',event.target.value)}/></label></details>
-  <div className="quotation-summary" aria-live="polite"><div><span>Subtotal</span><strong>{money(totals.subtotal)}</strong></div><div><span>Discount ({discount||0}%)</span><strong>− {money(totals.discount)}</strong></div><div className="quotation-net"><span>Total before applicable taxes</span><strong>{money(totals.total)}</strong></div></div>
-  <details className="quotation-preview-toggle"><summary><FileText size={18}/>Preview quotation</summary>{preview}</details>
+  <section data-quote-step={wizard?'terms':undefined} hidden={wizard&&step!=='terms'}><QuotationConditions terms={terms} onChange={value=>change('terms',value)} max={100}/></section>
+  <details className="quotation-conditions" data-quote-step={wizard?'terms':undefined} hidden={wizard&&step!=='terms'} open={wizard||undefined}><summary>Letterhead & signatory</summary><div className="formgrid"><label>Company name<input required value={draft.companyName} onChange={event=>change('companyName',event.target.value)}/></label><label>Authorized signatory<input required value={draft.signatory} onChange={event=>change('signatory',event.target.value)}/></label></div><label>Company address<textarea value={draft.companyAddress} onChange={event=>change('companyAddress',event.target.value)}/></label></details>
+  {!wizard&&<><div className="quotation-summary" aria-live="polite"><div><span>Subtotal</span><strong>{money(totals.subtotal)}</strong></div><div><span>Discount ({discount||0}%)</span><strong>− {money(totals.discount)}</strong></div><div className="quotation-net"><span>Total before applicable taxes</span><strong>{money(totals.total)}</strong></div></div>
+  <details className="quotation-preview-toggle"><summary><FileText size={18}/>Preview quotation</summary>{preview}</details></>}
  </div>;
 }
 
@@ -59,6 +61,7 @@ function QuoteTable({lines,packing=false}) {
 }
 export function FumigationQuotationPreview({lead,quote,owner}) {
  const draft=quote.fumigation,recipient=quote.recipient||lead,totals=quotationTotals(draft,quote.discount),terms=draft.terms.filter(term=>term.selected);
+ const commercial=commercialTotals(quote);
  return <article className="fumigation-quotation-document" aria-label="Fumigation quotation">
   <header className="quotation-letterhead"><div><strong>{draft.companyName}</strong><p>{draft.companyAddress}</p></div><span className={'badge '+String(quote.status||'Draft').toLowerCase().replaceAll(' ','-')}>{quote.status||'Draft'}</span></header>
   <div className="quotation-document-title"><h3>Fumigation quotation</h3><span>{quote.number||'Quotation preview'}</span></div>
@@ -66,7 +69,7 @@ export function FumigationQuotationPreview({lead,quote,owner}) {
   {quote.scope&&<div className="quotation-scope"><strong>Scope of work</strong><p>{quote.scope}</p></div>}
   <section><h4>Service type: Fumigation</h4><QuoteTable lines={draft.lines}/>{draft.notes&&<p className="quotation-note"><strong>Note:</strong> {draft.notes}</p>}</section>
   {draft.packingLines.length>0&&<section><h4>Packing & related services</h4><QuoteTable lines={draft.packingLines} packing/>{draft.packingNotes&&<p className="quotation-note"><strong>Note:</strong> {draft.packingNotes}</p>}</section>}
-  <div className="quotation-summary"><div><span>Subtotal</span><strong>{money(totals.subtotal)}</strong></div><div><span>Discount ({quote.discount}%)</span><strong>− {money(totals.discount)}</strong></div><div className="quotation-net"><span>Total before applicable taxes</span><strong>{money(totals.total)}</strong></div></div>
+  <div className="quotation-summary"><div><span>Subtotal</span><strong>{money(totals.subtotal)}</strong></div><div><span>Discount ({quote.discount}%)</span><strong>− {money(totals.discount)}</strong></div>{quote.extraCharges>0&&<div><span>Additional charges</span><strong>{money(quote.extraCharges)}</strong></div>}<div><span>{quote.taxPercent===null||quote.taxPercent===undefined?'Tax not configured':`Tax (${quote.taxPercent}%)`}</span><strong>{commercial.tax===null?'At actual':money(commercial.tax)}</strong></div><div className="quotation-net"><span>{commercial.tax===null?'Total before applicable taxes':'Grand total'}</span><strong>{money(commercial.total)}</strong></div>{quote.paymentTerms&&<p>Payment: {quote.paymentTerms}{quote.advance>0?` · ${quote.advance}% advance`:''}</p>}</div>
   {terms.length>0&&<section className="quotation-printed-terms"><h4>Terms & conditions</h4><ol>{terms.map(term=><li key={term.id}>{term.text}</li>)}</ol></section>}
   <footer className="quotation-signoff"><p>Thanking you,</p><p>For, {draft.companyName}</p><strong>{draft.signatory}</strong><small>Authorized signatory</small></footer>
  </article>;

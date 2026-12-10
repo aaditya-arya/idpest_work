@@ -1,4 +1,4 @@
 'use client';
 import {createContext} from 'react';
 
-export const RecordPanelContext=createContext({title:'',subtitle:''});
+export const RecordPanelContext=createContext({title:'',subtitle:'',maximized:false});

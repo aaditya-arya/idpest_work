@@ -10,8 +10,8 @@ import {transitionWorkspace} from '../workspace-motion.mjs';
 import WorkspaceDialog from './workspace-dialog';
 import {RecordHero,RecordSection,RecordFields,RecordProgress,RecordNextStep,RecordScrollArea} from './record-detail';
 import BusinessCalendar from './business-calendar';
-import FieldLabel from './field-label';
 import GlanceCard from './glance-card';
+import {managementBreakdown,pendingQuotationSummary} from '../overview-breakdown.mjs';
 import RecordRow from './record-row';
 import TableFilters from './table-filters';
 import {filterCustomerType} from '../customer-type.mjs';
@@ -21,18 +21,18 @@ const departmentIcons = {crm: Users, sales: FileText, purchase: ShoppingCart, st
 
 const metricIcons = {jobs: CalendarCheck, enquiries: Phone, payments: Wallet, stock: Package};
 
-export function ManagementHome({onSelect, onNavigate}) {
+export function ManagementHome({state,onSelect, onNavigate}) {
+  const quotations=pendingQuotationSummary(state);
   return <>
     <h1 className="sr-only" id="master-title">Business overview</h1>
     <div className="master-metrics" aria-label="Business at a glance">
       {MANAGEMENT_METRICS.map(metric => {
+        if(metric.id==='enquiries')return <GlanceCard key="quotations" className="master-metric master-metric-quotations master-tone-teal" title="Pending quotations" value={quotations.records.length} Icon={FileText} stats={quotations.stats} onOpen={()=>onNavigate('Quotations','Pending quotations')} onOpenStat={stat=>onNavigate('Quotations',stat.queue)}/>;
         const records=COLLECTIONS[metric.id].rows;
-        const priority=metric.id==='jobs'?[...records.filter(record=>record.status==='In progress').slice(0,2),...records.filter(record=>record.status==='Scheduled').slice(0,2),...records.filter(record=>record.status==='Completed').slice(0,1)]:[];
-        const ordered=[...priority,...records.filter(record=>!priority.includes(record))];
-        const rows=ordered.map(record=>({id:record.id,title:record.title,detail:metric.id==='payments'?`${record.id} · ${record.status}`:record.subtitle,trailing:metric.id==='payments'?record.subtitle.split(' · ')[0]:record.status,record}));
         const open=()=>onSelect({collection:metric.id});
-        return <GlanceCard key={metric.id} className={`master-metric master-tone-${metric.tone}`} title={metric.label} columnLabel={metric.id==='payments'?'Outstanding':metric.id==='jobs'?'Stage':'Status'} value={metric.value} hint={metric.id==='jobs'?`${records.filter(row=>row.status==='Completed').length} completed · ${records.filter(row=>row.status==='In progress').length} in progress`:metric.hint} Icon={metricIcons[metric.id]} rows={rows} onOpen={open} onOpenRow={record=>onSelect({collection:metric.id,recordId:record.id})}>
-          {metric.id==='stock'&&<div className="stock-glance" aria-label="Stock available against minimum">{records.slice(0,5).map((record,index)=><button type="button" key={record.id} onClick={()=>onSelect({collection:'stock',recordId:record.id})} title={record.title}><span className="stock-glance-name">{['Gloves','Cartridges','Sealing tape','Placards','Labels'][index]}</span><span className="stock-level-track" aria-hidden="true"><i style={{height:`${Math.min(100,record.quantity/record.minimum*100)}%`}}/></span><strong>{record.quantity}<small>{record.unit}</small><small>min {record.minimum}</small></strong></button>)}<p>Available / minimum level · select an item for details</p></div>}
+        const hint=metric.id==='payments'?`${records.length} unpaid invoices · ${records.filter(record=>record.status!=='Upcoming').length} due now`:undefined;
+        return <GlanceCard key={metric.id} className={`master-metric master-metric-${metric.id} master-tone-${metric.tone}`} title={metric.label} value={metric.value} hint={hint} Icon={metricIcons[metric.id]} stats={managementBreakdown(metric.id,records)} onOpen={open} onOpenStat={stat=>onSelect({collection:metric.id,...(stat.status?{status:stat.status}:{recordIds:stat.records.map(record=>record.id)})})}>
+          {metric.id==='stock'&&<div className="stock-glance" aria-label="Stock available against minimum">{records.slice(0,5).map((record,index)=><button type="button" key={record.id} onClick={()=>onSelect({collection:'stock',recordId:record.id})} title={record.title} aria-label={`${record.title}: ${record.quantity} ${record.unit} available, minimum ${record.minimum}. Open stock details.`}><span className="stock-glance-name">{['Gloves','Filters','Sealing tape','Placards','Labels'][index]}</span><span className="stock-level-track" aria-hidden="true"><i style={{height:`${Math.min(100,record.quantity/record.minimum*100)}%`}}/></span><strong>{record.quantity}<small>{record.unit}</small></strong><span className="stock-minimum">min {record.minimum}</span></button>)}<p>Available / minimum stock</p></div>}
         </GlanceCard>;
       })}
     </div>
@@ -40,7 +40,7 @@ export function ManagementHome({onSelect, onNavigate}) {
     <div className="master-departments">
       {DEPARTMENTS.map(department => {
         const Icon = departmentIcons[department.id];
-        return <button key={department.id} onClick={() => department.id === 'crm' ? onNavigate('CRM') : onSelect({department: department.id})}><span className="master-department-icon"><Icon size={20}/></span><span><strong>{department.name}</strong><small>{department.caption}</small></span><ChevronRight size={18}/></button>;
+        return <button key={department.id} onClick={() => department.id === 'crm' ? onNavigate('CRM') : department.id==='sales'?onNavigate('Admin Sales workspace'):onSelect({department: department.id})}><span className="master-department-icon"><Icon size={20}/></span><span><strong>{department.name}</strong><small>{department.caption}</small></span><ChevronRight size={18}/></button>;
       })}
     </div>
     <button className="master-case-link" onClick={() => onNavigate('CRM')}><span><strong>Open CRM overview</strong><small>Current enquiries, follow-ups, pipeline and team workload</small></span><ArrowUpRight size={21}/></button></div>
@@ -48,8 +48,8 @@ export function ManagementHome({onSelect, onNavigate}) {
 }
 
 const field=(record,label)=>record.fields.find(([name])=>name===label)?.[1]||'?';
-function ManagementRecords({records,collectionId,onSelect,selectedId}) {
-  const [query,setQuery]=useState(''),[status,setStatus]=useState('All'),[type,setType]=useState('All');
+function ManagementRecords({records,collectionId,onSelect,selectedId,initialStatus='All'}) {
+  const [query,setQuery]=useState(''),[status,setStatus]=useState(initialStatus),[type,setType]=useState('All');
   const matching=records.filter(record=>(status==='All'||record.status===status)&&[record.id,record.title,record.subtitle,record.phone,...record.fields.flat()].join(' ').toLowerCase().includes(query.trim().toLowerCase()));
   const filtered=filterCustomerType(matching,type);
   const reset=()=>{setQuery('');setStatus('All');setType('All')};
@@ -88,13 +88,13 @@ export function ManagementDetail({selection,onNavigate,onSelect,selectedId}) {
  return <>
   <div className="master-intro"><h2 id="master-title">{collection.title}</h2><p>{collection.description}</p></div>
   {department&&<div className="master-department-stats">{department.stats.map(([label,value])=><div key={label}><span>{label}</span><strong>{value}</strong></div>)}</div>}
-  <div className="master-section-title"><h3>{collection.rows.length} records</h3><span>Select a row to open details</span></div>
-  <ManagementRecords records={collection.rows} collectionId={collectionId} selectedId={selectedId} onSelect={record=>onSelect({...selection,recordId:record.id})}/>
+  <div className="master-section-title"><h3>{collection.rows.length} total records</h3><span>Select a row to open details</span></div>
+  <ManagementRecords key={collectionId+':'+(selection.status||'All')} initialStatus={selection.status||'All'} records={selection.recordIds?collection.rows.filter(record=>selection.recordIds.includes(record.id)):collection.rows} collectionId={collectionId} selectedId={selectedId} onSelect={record=>onSelect({...selection,recordId:record.id})}/>
   {['crm','sales'].includes(department?.id)&&<button className="master-case-link" onClick={()=>onNavigate(department.id==='sales'?'Leads':'Enquiries')}><span><strong>{department.id==='sales'?'Open sales leads':'Open CRM enquiries'}</strong></span></button>}
  </>;
 }
 
-export default function AdminMaster({onNavigate}) {
+export default function AdminMaster({state,onNavigate}) {
   const [{selection,inspection},dispatch] = useReducer(managementViewReducer,initialManagementView);
   const [today] = useState(() => day());
   const events = useMemo(() => buildCalendarEvents(today), [today]);
@@ -108,11 +108,11 @@ export default function AdminMaster({onNavigate}) {
     if (selection) {window.scrollTo({top: 0, behavior: 'instant'}); if(!selection.recordId)back.current?.focus({preventScroll: true});}
     else if (previousSelection.current) {window.scrollTo({top: 0, behavior: 'instant'}); content.current?.querySelector('button')?.focus({preventScroll: true});}
     previousSelection.current = selection;
-  }, [scope]);
+  }, [scope,selection]);
   return <><div className={`admin-master-layout ${selection?'master-detail-layout':'master-home-layout'}`}>
     <section className="master-main" aria-label="Business overview" ref={content}>
       {selection && <div className="master-detail-nav"><button ref={back} className="master-page-back" onClick={() => select(null)}><ArrowLeft size={19}/>Back to overview</button><span>{selection.department ? 'Department' : 'Business overview'}</span></div>}
-      <div key={selection?.department || selection?.collection || 'overview'} className="master-view">{selection ? <ManagementDetail selection={selection} selectedId={inspection?.recordId} onNavigate={onNavigate} onSelect={select}/> : <ManagementHome onSelect={select} onNavigate={onNavigate}/>}</div>
+      <div key={selection?.department || selection?.collection || 'overview'} className="master-view">{selection ? <ManagementDetail selection={selection} selectedId={inspection?.recordId} onNavigate={onNavigate} onSelect={select}/> : <ManagementHome state={state} onSelect={select} onNavigate={onNavigate}/>}</div>
     </section>
     {!selection&&<BusinessCalendar events={events} today={today}/>}
   </div>{inspected&&<WorkspaceDialog key={inspectedCollection+inspected.id} title={inspected.title} subtitle={COLLECTIONS[inspectedCollection].title} onClose={closeRecord}>{({onCancel})=><ManagementRecordInfo record={inspected} collectionId={inspectedCollection} onClose={onCancel}/>}</WorkspaceDialog>}</>;

@@ -1,0 +1,67 @@
+/* Inline form labels apply to Sales and Admin only. CRM keeps stacked labels. */
+:root .record-drawer.dialog.sales-detail-dialog:not(.is-maximized){width:min(980px,calc(100vw - 100px))}
+:root .record-drawer.labels-inline .formbody,:root .record-drawer.labels-inline .drawer-form-content{font-size:17px;padding:24px 30px}
+:root .labels-inline form label:has(>input:not([type=hidden],[type=checkbox],[type=radio]),>textarea,>.workspace-select-field){display:grid;grid-template-columns:minmax(155px,185px) minmax(0,1fr);align-items:start;column-gap:16px;row-gap:5px;margin:0 0 16px;min-width:0;font-size:16px;line-height:1.5}
+:root .labels-inline form label>.field-label{font-size:16px;font-weight:550;line-height:1.45;margin:0;padding-top:12px;align-items:flex-start}
+:root .labels-inline form label:has(>input:not([type=hidden],[type=checkbox],[type=radio]),>textarea,>.workspace-select-field)>:is(input,textarea,.workspace-select-field){grid-column:2;min-width:0;width:100%;margin:0}
+:root .labels-inline form label>.sales-field-rule{grid-column:2;font-size:13px}
+:root .labels-inline form :is(input:not([type=hidden],[type=checkbox],[type=radio]),textarea,.workspace-select-trigger){background:var(--sales-surface);border:1px solid #a4b4c1;border-radius:8px;box-shadow:inset 0 1px 2px #182b3a0a;min-height:48px;font-size:17px;color:var(--ink);padding:11px 13px}
+:root .labels-inline form textarea{min-height:88px;line-height:1.6;resize:vertical}
+:root .labels-inline form :is(input:not([type=checkbox],[type=radio]),textarea,.workspace-select-trigger):focus-visible{outline:2px solid #527def;outline-offset:2px;border-color:#527def;box-shadow:0 0 0 4px #527def16}
+:root .labels-inline form :is(input,textarea,.workspace-select-trigger)[aria-invalid=true]{border-color:#c65e4d}
+:root .labels-inline form input:not([type=checkbox],[type=radio]):read-only{background:var(--sales-soft);color:var(--muted)}
+:root .labels-inline form .formgrid,:root .labels-inline .quotation-line-fields{grid-template-columns:minmax(0,1fr);gap:0 20px}
+:root .labels-inline form .editable-lead-field{display:grid;grid-template-columns:minmax(155px,185px) minmax(0,1fr);gap:6px 16px;align-items:start;margin:0 0 16px}
+:root .labels-inline form .editable-lead-field>label{margin:0;padding-top:12px}
+:root .labels-inline form .editable-lead-field>label>.field-label{padding:0}
+:root .labels-inline form .editable-lead-field>.workspace-select-field,:root .labels-inline form .editable-lead-field>input{grid-column:2;min-width:0;width:100%;margin:0}
+:root .labels-inline form .quotation-line-fields label{margin-bottom:16px}
+:root .record-drawer.labels-inline.is-maximized .formbody{padding:24px 36px}
+:root .labels-inline.is-maximized form .formgrid,:root .labels-inline.is-maximized .quotation-line-fields{grid-template-columns:repeat(2,minmax(0,1fr))}
+:root .labels-inline.is-maximized form .sales-field-wide{grid-column:1/-1}
+:root .labels-inline .pest-field>.field-label{color:var(--ink)}
+.quotation-template-picker{padding:16px;background:var(--sales-soft);border:1px solid var(--sales-border);border-radius:12px}
+.pest-editor-section{margin-top:22px;padding-top:22px;border-top:1px solid var(--sales-border)}
+.pest-editor-section>h3,.pest-editor-section .quotation-section-heading h3{font-size:21px;line-height:1.4;letter-spacing:-.3px;margin:0 0 14px}
+.pest-editor-section .form-intro{margin:0 0 18px;font-size:15px;line-height:1.6;color:var(--muted)}
+.pest-treatment{position:relative;min-width:0;margin:20px 0;padding:26px 20px 6px;border:1px solid #bac6d0;border-radius:12px;background:var(--sales-surface)}
+.pest-treatment>legend{padding:0 8px;max-width:calc(100% - 50px);font-size:17px;font-weight:600;line-height:1.5}
+.pest-treatment>.pest-remove{position:absolute;right:12px;top:-25px;padding:8px;min-height:34px;background:var(--sales-surface);border:1px solid var(--sales-border);box-shadow:none}
+.pest-treatment>small{display:block;font-size:13px;color:var(--muted);margin:5px 0 15px}
+:root .labels-inline form .pest-check{display:flex;gap:9px;align-items:center;font-size:15px;font-weight:400;margin:8px 0}
+:root .labels-inline .pest-check>input{width:18px;min-height:18px;height:18px;flex:none;accent-color:#315f50;padding:0}
+:root .labels-inline .quotation-condition>label{grid-column:1/-1}
+:root .labels-inline .quotation-condition>textarea{min-height:80px;font-size:16px}
+.quotation-pdf-actions{border-top:1px solid var(--sales-border);margin:22px 0 4px;padding-top:18px}
+.quotation-pdf-actions>div:first-child{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:14px}
+.quotation-pdf-actions>div>span{display:flex;align-items:center;gap:8px;font-size:15px;color:var(--muted)}
+.quotation-pdf-actions .actions{gap:9px;margin:0}
+.quotation-pdf-actions button{font-size:16px;min-height:44px}
+.quotation-pdf-frame{margin:20px 0}
+.quotation-pdf-frame iframe{display:block;width:100%;height:70vh;min-height:450px;border:1px solid var(--sales-border);border-radius:9px;background:#ddd}
+.quotation-pdf-frame>button{margin-top:10px}
+.pest-quotation-preview{font-size:17px;color:var(--ink)}
+.pest-quotation-preview>header{display:flex;justify-content:space-between;gap:18px;padding-bottom:18px;border-bottom:1px solid var(--sales-border)}
+.pest-quotation-preview>header h3{font-size:22px;line-height:1.4;margin:6px 0}
+.pest-quotation-preview>header>div>span{font-size:14px;color:var(--muted)}
+.pest-recipient-summary{display:grid;grid-template-columns:1fr 1fr;gap:20px;padding:20px 0}
+.pest-recipient-summary small{font-size:14px;display:block;color:var(--muted);margin-bottom:5px}
+.pest-recipient-summary strong{display:block;font-size:18px}
+.pest-recipient-summary p{white-space:pre-wrap;font-size:16px;line-height:1.6;margin:5px 0 12px}
+.pest-treatment-summary section{padding:16px 0;border-top:1px solid var(--sales-border)}
+.pest-treatment-summary h4{font-size:19px;margin:0 0 14px}
+.pest-treatment-summary dl{margin:0;display:grid;gap:10px}
+.pest-treatment-summary dl>div{display:grid;grid-template-columns:190px minmax(0,1fr);gap:16px;align-items:baseline}
+.pest-treatment-summary dt{font-size:15px;color:var(--muted)}
+.pest-treatment-summary dd{font-size:17px;line-height:1.6;margin:0;white-space:pre-wrap;overflow-wrap:anywhere}
+.pest-treatment-summary dd>small{display:block;font-size:14px;color:var(--muted)}
+.pest-quotation-preview .quotation-conditions li{margin-bottom:10px;font-size:16px;line-height:1.6}
+:root .sales-detail-dialog .record-fields dd{font-size:18px;line-height:1.55}
+:root .sales-detail-dialog .record-fields dt{font-size:15px}
+:root .sales-detail-dialog .sales-preview-meta dd{font-size:17px}
+:root .sales-detail-dialog .sales-note-card>p,:root .sales-detail-dialog .sales-task-meta,:root .sales-detail-dialog .record-note p{font-size:17px;line-height:1.6}
+:root[data-theme=dark] .labels-inline form :is(input:not([type=hidden],[type=checkbox],[type=radio]),textarea,.workspace-select-trigger){border-color:#6b8393;background:#23323c;color:#f0f4f7}
+:root[data-theme=dark] .pest-treatment{border-color:#637988}
+@media(min-width:1600px){:root .labels-inline:not(.record-drawer) form .formgrid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:1100px){:root .labels-inline.is-maximized form .formgrid,:root .labels-inline.is-maximized .quotation-line-fields{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:700px){:root .record-drawer.dialog.sales-detail-dialog:not(.is-maximized){width:100vw;max-width:100vw}:root .record-drawer.labels-inline .formbody{padding:20px}:root .labels-inline form label:has(>input:not([type=hidden],[type=checkbox],[type=radio]),>textarea,>.workspace-select-field),:root .labels-inline form .editable-lead-field{grid-template-columns:minmax(105px,130px) minmax(0,1fr);gap:8px 10px}:root .labels-inline form label>.field-label{font-size:15px}.pest-treatment{padding:22px 12px 6px}.pest-recipient-summary{grid-template-columns:1fr}.pest-treatment-summary dl>div{grid-template-columns:130px minmax(0,1fr)}}

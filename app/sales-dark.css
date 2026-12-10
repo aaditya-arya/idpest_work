@@ -1,0 +1,51 @@
+/* Sales uses the current flat workspace in both themes, rather than the older
+   green glass palette. The scope also reaches its portalled editors and menus. */
+:root[data-theme=dark]:has(.sales-reference-shell,.sales-detail-dialog){
+ --sales-bg:#10151e;--sales-surface:#1a222f;--sales-soft:#222d3d;--sales-border:#35445a;
+ --sales-ink:#edf2fa;--sales-muted:#adbbce;--sales-accent:#ffb07d;--sales-green:#48d4a0;--sales-lime:#dbe970;
+ --ink:var(--sales-ink);--muted:var(--sales-muted);
+ --select-control:var(--sales-surface);--select-border:var(--sales-border);--select-accent:var(--sales-accent);
+ --glass-control:var(--sales-soft);--glass-control-shine:#ffffff06;--glass-control-edge:#50617a;--glass-low-edge:#2a374b;
+ --drawer-surface:var(--sales-surface);--drawer-header:var(--sales-surface);--drawer-border:var(--sales-border);
+}
+:root[data-theme=dark] .workspace-shell.sales-reference-shell{background:var(--sales-bg);color:var(--sales-ink)}
+:root[data-theme=dark] .sales-reference-shell .role-rail{background:#141c28;border-color:var(--sales-border);box-shadow:none;backdrop-filter:none}
+:root[data-theme=dark] .sales-reference-shell .role-rail button{background:transparent;color:var(--sales-muted);box-shadow:none;border-color:transparent}
+:root[data-theme=dark] .sales-reference-shell .role-rail button:hover{background:var(--sales-soft);color:var(--sales-ink)}
+:root[data-theme=dark] .sales-reference-shell .role-rail button.active{background:#2b3a50;border-color:#506581;color:#fff;box-shadow:inset 0 1px 0 #ffffff12}
+:root[data-theme=dark] .sales-reference-shell .role-rail button.active:before{background:var(--sales-accent)}
+:root[data-theme=dark] .sales-reference-shell .sales-experience .panel{background:var(--sales-surface);border-color:var(--sales-border);box-shadow:0 6px 18px #00000020,inset 0 1px 0 #ffffff05}
+:root[data-theme=dark] .sales-reference-shell .sales-experience .sales-pipeline-panel{background:linear-gradient(125deg,#2c2a30 0%,#203331 48%,var(--sales-surface) 85%)}
+:root[data-theme=dark] .sales-reference-shell :is(.sales-topbar,.admin-sales-tabs,.panelhead){border-color:var(--sales-border)}
+:root[data-theme=dark] .sales-reference-shell :is(.sales-global-search,.sales-search){background:var(--sales-soft);border:1px solid var(--sales-border);box-shadow:none}
+:root[data-theme=dark] .workspace-shell.sales-reference-shell .sales-experience :is(.workspace-select-trigger,input:not([type=checkbox],[type=radio],[type=hidden]),textarea),
+:root[data-theme=dark] .record-drawer.dialog.sales-detail-dialog.labels-inline :is(.workspace-select-trigger,input:not([type=checkbox],[type=radio],[type=hidden]),textarea){background:var(--sales-soft);border-color:#50617a;color:var(--sales-ink);box-shadow:inset 0 1px 2px #00000014}
+:root[data-theme=dark]:has(.sales-reference-shell) .workspace-shell.sales-reference-shell :is(.sales-global-search,.sales-search)>input{background:transparent;border:0;box-shadow:none;color:var(--sales-ink)}
+:root[data-theme=dark] .sales-reference-shell .sales-experience input::placeholder,:root[data-theme=dark] .sales-detail-dialog input::placeholder{color:#91a2ba}
+:root[data-theme=dark] .sales-reference-shell .sales-experience :is(.sales-filter-toggle,.sales-export-button,.sales-row-open,.sales-table-toolbar>button),
+:root[data-theme=dark] .sales-detail-dialog :is(.formfooter>button,.quote-wizard-footer button,.drawer-heading-actions button){background:var(--sales-soft);border:1px solid #465771;color:var(--sales-ink);box-shadow:inset 0 1px 0 #ffffff0b,0 2px 4px #00000020}
+:root[data-theme=dark] .sales-reference-shell .sales-experience button.primary,:root[data-theme=dark] .record-drawer.sales-detail-dialog button.primary{background:linear-gradient(#ffba8e,#ef9b63);border:1px solid #ffc69f;color:#201b18;box-shadow:inset 0 1px 0 #ffe1c9,0 3px 8px #00000025}
+:root[data-theme=dark] .sales-reference-shell .sales-experience button.primary:hover,:root[data-theme=dark] .record-drawer.sales-detail-dialog button.primary:hover{background:#ffc59e;border-color:#ffdbbf}
+:root[data-theme=dark] .sales-reference-shell .sales-experience :is(.textbutton,.record,.sales-row-open){color:var(--sales-ink)}
+:root[data-theme=dark] .sales-reference-shell .sales-experience th{background:#202b3b;color:var(--sales-muted);border-color:var(--sales-border)}
+:root[data-theme=dark] .sales-reference-shell .sales-experience td{color:var(--sales-ink);border-color:#2c394c}
+:root[data-theme=dark] .sales-reference-shell .sales-experience tbody tr:hover{background:#263449}
+:root[data-theme=dark] .sales-reference-shell .sales-quick-tabs>button{background:transparent;color:var(--sales-muted);border-color:transparent;box-shadow:none}
+:root[data-theme=dark] .sales-reference-shell .sales-quick-tabs>button[aria-pressed=true]{background:#ffb07d14;color:#ffc7a2;border-color:#a7795c}
+:root[data-theme=dark] .sales-reference-shell .admin-sales-tabs>button[aria-current=page]{background:#30415a;color:#f4f7fc;box-shadow:inset 0 1px 0 #ffffff0c}
+:root[data-theme=dark] .sales-reference-shell .sales-bar{background:repeating-linear-gradient(125deg,#455771 0,#455771 1px,#26364c 1px,#26364c 5px);border-color:#4a607e}
+:root[data-theme=dark] .sales-reference-shell .sales-chart-column[aria-pressed=true] .sales-bar{background:repeating-linear-gradient(125deg,#59c6a0 0,#59c6a0 1px,#2e886c 1px,#2e886c 5px);border-color:#7cdbb7;box-shadow:0 5px 16px #00000030}
+:root[data-theme=dark] .sales-reference-shell .sales-gauge path:not([data-active=true]){stroke:#2d3d52}
+:root[data-theme=dark] .sales-reference-shell .sales-gauge text{fill:var(--sales-ink)}
+:root[data-theme=dark] .sales-reference-shell .sales-performance-note{background:#121c2b;border-color:#43526b;box-shadow:0 3px 8px #0003}
+:root[data-theme=dark] .sales-reference-shell .sales-overdue{color:#ffc08d}
+:root[data-theme=dark] .record-drawer.sales-detail-dialog{background:var(--sales-surface);border-color:var(--sales-border);color:var(--sales-ink)}
+:root[data-theme=dark] .record-drawer.sales-detail-dialog :is(.drawer-heading,.formfooter,.quote-wizard-footer){background:var(--sales-surface);border-color:var(--sales-border);backdrop-filter:none}
+:root[data-theme=dark] .sales-detail-dialog :is(.sales-preview-meta,.sales-preview-task,.sales-note-card,.sales-task-metadata,.record-section){border-color:var(--sales-border)}
+:root[data-theme=dark] .sales-detail-dialog :is(.sales-avatar,.sales-preview-avatar){background:#3a4659;color:#e7edf9}
+:root[data-theme=dark] .sales-detail-dialog .sales-category-ribbon>span[data-complete=true]{background:#344c42;color:#c7e9d4}
+:root[data-theme=dark] .sales-detail-dialog .sales-category-ribbon>span[data-current=true]{background:var(--sales-lime);color:#293319}
+:root[data-theme=dark] .sales-detail-dialog .quote-step-navigation>button[aria-current=step]{background:#354253;border-color:#70849c;color:#fff}
+:root[data-theme=dark] .sales-detail-dialog .quote-live-preview{background:#111a26;border-color:var(--sales-border)}
+:root[data-theme=dark]:has(.sales-reference-shell,.sales-detail-dialog) .workspace-select-popup{background:var(--sales-surface);border-color:#50617a;color:var(--sales-ink);box-shadow:0 10px 30px #0006}
+:root[data-theme=dark]:has(.sales-reference-shell,.sales-detail-dialog) .workspace-select-option[data-highlighted=true]{background:#30415a;color:#fff}

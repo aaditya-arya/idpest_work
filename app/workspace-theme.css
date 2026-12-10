@@ -50,10 +50,9 @@
 :root[data-theme="dark"] .glance-card button{background:transparent;color:inherit;border-color:color-mix(in srgb,currentColor 18%,transparent)}
 :root[data-theme="dark"] .glance-card button:hover{background:transparent}
 :root[data-theme="dark"] .glance-card small{color:inherit}
-:root[data-theme="dark"] .glance-preview :is(th,td){color:inherit;background:transparent;border-color:color-mix(in srgb,currentColor 18%,transparent)}
-:root[data-theme="dark"] .glance-stage[data-stage="Completed"]{background:#294e37;color:#c7e8c8}
-:root[data-theme="dark"] .glance-stage[data-stage="In progress"]{background:#263f66;color:#c8dcff}
-:root[data-theme="dark"] .glance-stage[data-stage="Scheduled"]{background:#36473e;color:#dfebdf}
+:root[data-theme="dark"] .glance-card button.glance-stat,:root[data-theme="dark"] .glance-card .stock-glance>button{background:#ffffff06;border-color:color-mix(in srgb,currentColor 24%,transparent)}
+:root[data-theme="dark"] .glance-card button.glance-stat[aria-pressed="true"]{background:#ffffff16;border-color:currentColor}
+:root[data-theme="dark"] .glance-card button.glance-stat:hover{border-color:currentColor}
 :root[data-theme="dark"] .stock-level-track{background:#e2e7a52c}
 :root[data-theme="dark"] .stock-level-track>i{background:#d1d47b}
 :root[data-theme="dark"] .opportunity.tone-0{background:#2855ed;color:#fff}

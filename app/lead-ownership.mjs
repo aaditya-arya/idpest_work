@@ -4,6 +4,7 @@ const UPDATES = new Set([
  'Lead reopened', 'Lead marked lost', 'Visit scheduled', 'Quotation saved',
  'Discount approved', 'Quotation marked sent', 'Customer approval recorded',
  'Service order transferred to Operations', 'Lead archived', 'Lead restored',
+ 'Sales opportunity created','Opportunity updated','Quotation revision started','Customer quotation response',
 ]);
 
 export function leadOwnership(state, lead) {
