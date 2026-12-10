@@ -1,0 +1,61 @@
+/* Reference layout: a quiet numbered rail, a conventional form, and a live A4. */
+.quotation-wizard .quote-wizard-body{grid-template-columns:210px minmax(440px,1.2fr) minmax(360px,1fr);grid-template-rows:minmax(0,1fr)}
+.quotation-wizard .quote-step-navigation{grid-column:1;grid-row:1;flex-direction:column;justify-content:flex-start;gap:0;flex-wrap:nowrap;padding:26px 16px;background:var(--sales-soft);border-right:1px solid var(--sales-border);border-bottom:0;overflow-y:auto}
+.quotation-wizard .quote-step-navigation>span{display:block;font-size:10px;letter-spacing:1.3px;padding:0 10px 23px;color:var(--sales-muted)}
+:root .quotation-wizard .quote-step-navigation>button{position:relative;flex:0 0 auto;align-items:flex-start;justify-content:flex-start;min-height:100px;white-space:normal;gap:12px;padding:10px 8px;background:transparent;border:0;box-shadow:none;border-radius:0;color:var(--sales-muted)}
+:root .record-drawer.quotation-workspace-dialog .quotation-wizard .quote-step-navigation>button[aria-current=step]{background:transparent;border:0;color:var(--sales-ink);box-shadow:none}
+.quote-step-navigation>button:not(:last-child):after{content:'';position:absolute;left:20px;top:41px;bottom:3px;width:1px;background:var(--sales-border)}
+.quote-step-index{display:grid;place-items:center;flex:0 0 26px;width:26px;height:26px;border-radius:50%;border:1px solid var(--sales-border);background:var(--sales-surface);font-size:12px;font-weight:600;color:var(--sales-muted);line-height:1}
+.quote-step-navigation>button[aria-current=step] .quote-step-index{background:var(--sales-ink);border-color:var(--sales-ink);color:var(--sales-surface)}
+.quote-step-navigation>button[data-complete=true] .quote-step-index{background:#e3f0e9;border-color:#a9cdb9;color:#2c6446}
+.quote-step-copy{display:block;flex:1;min-width:0;padding-top:1px}
+.quote-step-navigation .quote-step-copy strong{font-size:15px;font-weight:600;line-height:1.5}
+.quote-step-navigation .quote-step-copy small{display:block;font-size:12px;line-height:1.55;white-space:normal;margin-top:5px;color:var(--sales-muted)}
+.quotation-wizard .quote-step-scroll{grid-column:2;grid-row:1;padding:28px 30px 36px;background:var(--sales-surface)}
+.quote-step-scroll>*{max-width:720px;margin-left:auto;margin-right:auto}
+.quotation-wizard .quote-step-heading{display:block;margin-bottom:24px}
+.quote-step-heading-top{display:flex;align-items:center;gap:10px;font-size:12px;color:var(--sales-muted);margin:0 0 13px}
+.quote-step-heading-symbol{display:grid;place-items:center;width:32px;height:32px;border-radius:10px;background:#fff0db;border:1px solid #f5d7b2;color:#8b5929}
+.quotation-wizard .quote-step-heading h3{font-size:25px;line-height:1.35;letter-spacing:-.5px}
+:root .record-drawer.dialog.quotation-workspace-dialog .quotation-wizard label:has(>input:not([type=hidden],[type=checkbox],[type=radio]),>textarea,>.workspace-select-field),:root .record-drawer.dialog.quotation-workspace-dialog .quotation-wizard .editable-lead-field{display:flex;flex-direction:column;align-items:stretch;gap:7px;margin:0 0 18px;min-width:0}
+:root .record-drawer.dialog.quotation-workspace-dialog .quotation-wizard label>.field-label{padding:0;font-size:14px;font-weight:550;line-height:1.5;color:var(--sales-ink)}
+.quotation-wizard .field-label>svg{display:none}
+:root .record-drawer.dialog.quotation-workspace-dialog .quotation-wizard label>:is(input,textarea,.workspace-select-field){margin:0;width:100%;min-width:0}
+:root .record-drawer.dialog.quotation-workspace-dialog .quotation-wizard :is(input:not([type=hidden],[type=checkbox],[type=radio]),textarea,.workspace-select-trigger){border:1px solid #bfcbd6;border-radius:8px;min-height:44px;padding:10px 12px;background:var(--sales-surface);box-shadow:inset 0 1px 2px #182b3a08;font-size:16px;color:var(--sales-ink)}
+:root .record-drawer.dialog.quotation-workspace-dialog .quotation-wizard textarea{min-height:76px;resize:vertical}
+:root .record-drawer.dialog.quotation-workspace-dialog .quotation-wizard .formgrid,:root .record-drawer.dialog.quotation-workspace-dialog .quotation-wizard .quotation-line-fields{grid-template-columns:repeat(2,minmax(0,1fr));gap:0 20px}
+.quotation-wizard .pest-field:has(textarea){grid-column:1/-1}
+.quotation-wizard .quote-live-preview{grid-column:3;grid-row:1;background:var(--sales-bg)}
+.quotation-wizard .quote-live-preview>header{padding:19px 18px 10px}
+.quotation-wizard .quote-preview-paper-scroll{padding:0 18px 20px}
+.quotation-wizard .quote-preview-footnote{font-size:11px;padding:9px 18px}
+.quotation-wizard .quote-footer-total strong{color:var(--sales-ink);font-size:22px}
+:root[data-theme=dark] .quote-step-heading-symbol{background:#493629;border-color:#745236;color:#ffc493}
+:root[data-theme=dark] .quote-step-navigation>button[data-complete=true] .quote-step-index{background:#284d40;border-color:#497560;color:#c9eddb}
+:root[data-theme=dark] .record-drawer.dialog.quotation-workspace-dialog .quotation-wizard :is(input:not([type=hidden],[type=checkbox],[type=radio]),textarea,.workspace-select-trigger){background:#202d3e;border-color:#536782;color:var(--sales-ink)}
+:is(:root,:root[data-theme]) .record-drawer.dialog.quotation-workspace-dialog .quotation-wizard input[readonly]{background:var(--sales-soft);color:var(--sales-muted)}
+:root .record-drawer.dialog.quotation-workspace-dialog .quotation-wizard :is(input[aria-invalid=true],textarea[aria-invalid=true],.workspace-select-trigger[aria-invalid=true]),:root .record-drawer.dialog.quotation-workspace-dialog .quotation-wizard .workspace-select-field:has(select[aria-invalid=true])>.workspace-select-trigger{border-color:#c65e4d}
+@media(max-width:1390px){
+ .quotation-wizard .quote-wizard-body{grid-template-columns:175px minmax(380px,1.15fr) minmax(330px,1fr)}
+ .quotation-wizard .quote-step-navigation{padding:22px 10px}
+ .quotation-wizard .quote-step-scroll{padding:25px 22px}
+}
+@media(max-width:1100px){
+ .quotation-wizard .quote-wizard-body{display:grid;grid-template-columns:175px minmax(0,1fr)}
+ .quotation-wizard .quote-wizard-mobile-tabs{display:flex}
+ .quotation-wizard .quote-live-preview{grid-column:2}
+ .quotation-wizard[data-mobile-view=form] .quote-live-preview{display:none}
+ .quotation-wizard[data-mobile-view=preview] .quote-step-scroll{display:none}
+ .quotation-wizard .quote-step-navigation .quote-step-index{display:grid}
+}
+@media(max-width:650px){
+ .quotation-wizard .quote-wizard-body{display:flex;flex-direction:column}
+ .quotation-wizard .quote-step-navigation{flex-direction:row;overflow-x:auto;overflow-y:hidden;border-right:0;border-bottom:1px solid var(--sales-border);padding:8px;gap:4px;flex-shrink:0}
+ .quotation-wizard .quote-step-navigation>span,.quotation-wizard .quote-step-copy small,.quote-step-navigation>button:after{display:none}
+ :root .quotation-wizard .quote-step-navigation>button{flex:1;min-height:40px!important;justify-content:center;align-items:center;gap:6px;padding:6px 3px!important}
+ .quotation-wizard .quote-step-copy strong{font-size:11px}
+ .quotation-wizard .quote-step-navigation .quote-step-index{width:20px;height:20px;flex-basis:20px;font-size:10px}
+ .quotation-wizard .quote-step-scroll{padding:20px 16px}
+ .quotation-wizard .quote-live-preview{flex:1}
+ :root .record-drawer.dialog.quotation-workspace-dialog .quotation-wizard .formgrid,:root .record-drawer.dialog.quotation-workspace-dialog .quotation-wizard .quotation-line-fields{grid-template-columns:minmax(0,1fr)}
+}

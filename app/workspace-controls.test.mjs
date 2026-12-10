@@ -9,6 +9,8 @@ import React,{act} from 'react';
 import {seed as scenarioSeed} from './workspace-model.mjs';
 import {createWorkspace,WORKSPACE_DATA_VERSION} from './initial-workspace.mjs';
 import {pendingQuotationSummary} from './overview-breakdown.mjs';
+import {workspaceReport,REPORT_TYPES} from './workspace-reports.mjs';
+import {day} from './workspace-model.mjs';
 const seed=()=>({...scenarioSeed(),dataVersion:WORKSPACE_DATA_VERSION,salesStarterVersion:1});
 
 // Compile the actual UI graph for a real React DOM test; no browser driver or
@@ -32,6 +34,7 @@ window.scrollTo=()=>{};window.HTMLElement.prototype.scrollTo=function({top=0,lef
 let observers=0;globalThis.ResizeObserver=window.ResizeObserver=class {constructor(){observers++;throw Error('Controls must not start a resize observer.');}};
 const {createRoot}=await import('react-dom/client'),Select=(await import(compile('app/components/workspace-select.jsx'))).default,LeadFields=(await import(compile('app/components/enquiries.jsx'))).LeadFields,Sidebar=(await import(compile('app/components/workspace-sidebar.jsx'))).default,Workspace=(await import(compile('app/components/workspace.jsx'))).default;
 const PestQuotationEditor=(await import(compile('app/components/pest-quotation.jsx'))).PestQuotationEditor;
+const DateControl=(await import(compile('app/components/workspace-date.jsx'))).default;
 const {createPestDraft}=await import('./pest-quotation.mjs');
 const h=React.createElement;
 const click=async element=>{assert.ok(element,'Expected a clickable control');await act(async()=>element.click());};
@@ -41,6 +44,58 @@ async function render(element){root=createRoot(document.querySelector('#root'));
 async function cleanup(){if(root)await act(async()=>root.unmount());root=null;localStorage.clear();}
 test.after(async()=>{await cleanup();dom.window.close();for(const file of generated)fs.unlinkSync(file);fs.rmdirSync(directory);});
 test.afterEach(cleanup);
+
+test('themed date calendar submits actual dates, enforces limits, retains time and closes with Escape',async()=>{
+ let submitted,changes=0;
+ await render(h('form',{onSubmit:e=>{e.preventDefault();submitted=Object.fromEntries(new FormData(e.currentTarget));}},h(DateControl,{name:'followUp',defaultValue:'2026-12-10',min:'2026-12-05',max:'2026-12-20',required:true,onChange:()=>changes++}),h('button',{type:'submit'},'Save')));
+ await click(document.querySelector('.workspace-date-trigger'));assert.ok(document.querySelector('.workspace-date-popup'));assert.equal(document.querySelector('[data-date="2026-12-01"]').disabled,true);assert.equal(document.querySelector('[aria-label="Next month"]').disabled,true);
+ await click(document.querySelector('[data-date="2026-12-12"]'));assert.equal(document.querySelector('input').value,'2026-12-12');assert.equal(changes,1);assert.equal(document.querySelector('.workspace-date-popup'),null);assert.equal(document.activeElement,document.querySelector('.workspace-date-trigger'));
+ await click(document.querySelector('button[type=submit]'));assert.equal(submitted.followUp,'2026-12-12');
+ await click(document.querySelector('.workspace-date-trigger'));await act(async()=>document.querySelector('.workspace-date-popup').dispatchEvent(new KeyboardEvent('keydown',{key:'Escape',bubbles:true,cancelable:true})));assert.equal(document.querySelector('.workspace-date-popup'),null);
+ await cleanup();await render(h(DateControl,{name:'visit',type:'datetime-local',defaultValue:'2026-12-10T14:30'}));await click(document.querySelector('.workspace-date-trigger'));await click(document.querySelector('[data-date="2026-12-11"]'));assert.equal(document.querySelector('input').value,'2026-12-11T14:30');assert.equal(observers,0);
+});
+
+test('Executive lead profile stays compact and transfers edited requirements to Sales and Admin',async()=>{
+ const state=createWorkspace();localStorage.setItem('idpest-workspace-v1',JSON.stringify(state));await render(h(Workspace));
+ const button=text=>[...document.querySelectorAll('button')].find(b=>b.textContent===text),stored=()=>JSON.parse(localStorage.getItem('idpest-workspace-v1'));
+ await click(button('New lead'));
+ for(const [name,value]of Object.entries({customer:'Workflow Rice Exports',contact:'Ravi Shah',phone:'9876543232',address:'Plot 30, Mundra',source:'GOOGLE',service:'Fumigation',serviceVariant:'20 Feet',followUp:day(2)}))await set(document.querySelector('[name='+name+']'),value);
+ await click(document.querySelector('[role=dialog] button[type=submit]'));const id=stored().leads.find(l=>l.customer==='Workflow Rice Exports').id;
+ if(!document.querySelector('.crm-profile'))await click([...document.querySelectorAll('tbody .record')].find(b=>b.textContent==='Workflow Rice Exports'));
+ assert.equal(document.querySelector('.drawer-heading h2').textContent,'Workflow Rice Exports');assert.equal(document.querySelector('.crm-profile-identity h3'),null);
+ await click(document.querySelector('[aria-label="Maximize details"]'));assert.ok(document.querySelector('.crm-profile-dialog.is-maximized'));assert.equal(document.querySelector('.drawer-context').textContent,'Lead record');
+ for(const title of ['Needs','Activity','Contacts','Overview']){await click([...document.querySelectorAll('[role=tab]')].find(b=>b.textContent.startsWith(title)));assert.equal(document.querySelector('[role=tab][aria-selected=true] .crm-tab-label').textContent,title);assert.ok(document.querySelector('[role=tab][aria-selected=true] svg'));}
+ await click([...document.querySelectorAll('[role=tab]')].find(b=>b.textContent==='Needs'));await click(button('Edit requirements'));await set(document.querySelector('[name=potentialVolume]'),'80 containers / month');await set(document.querySelector('[name=notes]'),'Treat rice containers before loading.');await click(button('Save requirements'));
+ await click(button('Confirm & send to Sales'));await set(document.querySelector('[name=salesOwner]'),'se');await click(document.querySelector('[role=dialog] button[type=submit]'));
+ assert.equal(stored().leads.find(l=>l.id===id).stage,'Handed off');
+ if(document.querySelector('[aria-label="Close dialog"]'))await click(document.querySelector('[aria-label="Close dialog"]'));
+ await set(document.querySelector('aside select'),'Sales');await click(document.querySelector('nav button[aria-label=Leads]'));let row=[...document.querySelectorAll('tbody tr')].find(r=>r.textContent.includes('Workflow Rice Exports'));assert.ok(row,'Handed-off lead is visible to Sales');await click(row.querySelector('.record'));assert.ok(document.querySelector('[role=dialog]').textContent.includes('Workflow Rice Exports'));await click(document.querySelector('[aria-label="Close dialog"]'));
+ await set(document.querySelector('aside select'),'Admin');await click(document.querySelector('nav button[aria-label=CRM]'));await click([...document.querySelectorAll('.crm-module-tabs button')].find(b=>b.textContent==='Leads'));row=[...document.querySelectorAll('tbody tr')].find(r=>r.textContent.includes('Workflow Rice Exports'));assert.ok(row,'Same lead is visible in Admin CRM');await click(row.querySelector('.record'));await click([...document.querySelectorAll('[role=tab]')].find(b=>b.textContent==='Needs'));assert.ok(document.querySelector('[role=tabpanel]').textContent.includes('80 containers / month'));assert.ok(document.querySelector('[role=tabpanel]').textContent.includes('Treat rice containers before loading.'));await click(document.querySelector('[aria-label="Close dialog"]'));
+ await click(document.querySelector('nav button[aria-label="Sales workspace"]'));await click([...document.querySelectorAll('.admin-sales-tabs button')].find(b=>b.textContent==='Leads'));assert.ok([...document.querySelectorAll('tbody tr')].some(r=>r.textContent.includes('Workflow Rice Exports')));assert.equal(stored().leads.filter(l=>l.id===id).length,1);assert.equal(observers,0);
+});
+
+test('CRM report shortcuts open real scoped registers and the call report can review prior days',async()=>{
+ const state=createWorkspace(),lead=state.leads[0];state.crm.activities.push({id:'previous-call',recordId:lead.id,customer:lead.customer,owner:lead.owner,team:lead.team,type:'Call',title:'Yesterday follow-up proof',status:'Done',due:day(-1),completedAt:day(-1)+'T10:00:00+05:30'});
+ localStorage.setItem('idpest-workspace-v1',JSON.stringify(state));await render(h(Workspace));
+ await click(document.querySelector('nav button[aria-label="CRM Dashboard"]'));assert.equal(document.querySelectorAll('.crm-report-shortcuts .report-library-card').length,6);assert.equal(document.querySelectorAll('.crm-report-shortcuts .report-library-icon svg').length,6);
+ await click(document.querySelector('[aria-label="Open Pending follow-ups"]'));assert.equal(document.querySelector('.reports-heading h1').textContent,'Pending follow-ups');assert.equal(document.querySelector('details.report-supporting-context').open,false);
+ for(const [type,title]of REPORT_TYPES.CRM){
+  await click([...document.querySelectorAll('.report-type-tabs button')].find(b=>b.textContent===title));
+  assert.equal(document.querySelectorAll('.report-register tbody tr').length,workspaceReport(state,state.users.find(u=>u.id===state.active),'CRM',{type}).rows.length,title);
+ }
+ await click([...document.querySelectorAll('.report-type-tabs button')].find(b=>b.textContent==='Daily calling report'));assert.ok(!document.querySelector('.report-register').textContent.includes('Yesterday follow-up proof'));
+ await click([...document.querySelectorAll('button')].find(b=>b.textContent==='Last 7 days'));assert.ok(document.querySelector('.report-register').textContent.includes('Yesterday follow-up proof'));
+ await click(document.querySelector('.report-library-back'));assert.equal(document.querySelectorAll('.report-library-card').length,6);assert.equal(document.querySelector('.report-controls'),null);
+});
+
+test('CRM Executive salutation is the first lead field and survives saving and reopening',async()=>{
+ const state=createWorkspace();localStorage.setItem('idpest-workspace-v1',JSON.stringify(state));await render(h(Workspace));
+ await click([...document.querySelectorAll('button')].find(b=>b.textContent==='New lead'));
+ const form=document.querySelector('[role=dialog] form');assert.equal(form.querySelector('.formgrid select').name,'salutation');await set(form.querySelector('[name=salutation]'),'Dr.');
+ for(const [name,value]of Object.entries({customer:'Salutation customer',contact:'Nisha Shah',phone:'9876543299',address:'Plot 12, Ahmedabad',source:'GOOGLE'}))await set(form.querySelector('[name='+name+']'),value);
+ await click(form.querySelector('button[type=submit]'));assert.equal(document.querySelector('.form-validation-errors'),null);const saved=JSON.parse(localStorage.getItem('idpest-workspace-v1')),lead=saved.leads.find(l=>l.customer==='Salutation customer');assert.equal(lead.salutation,'Dr.');assert.equal(lead.contact,'Nisha Shah');
+ const row=[...document.querySelectorAll('tbody .record')].find(b=>b.textContent==='Salutation customer');if(document.querySelector('[role=dialog]'))await click([...document.querySelectorAll('[role=dialog] button')].find(b=>b.textContent==='Close'));await click(row);assert.ok(document.querySelector('[role=dialog]').textContent.includes('Dr. Nisha Shah'));
+});
 
 test('Admin overview quotation tiles open their exact Sales queue and existing job/payment drilldowns still work',async()=>{
  const state=createWorkspace();state.active='admin';localStorage.setItem('idpest-workspace-v1',JSON.stringify(state));await render(h(Workspace));
@@ -142,7 +197,7 @@ test('Sales references have a segmented gauge, monthly bars, selection actions a
  const s=seed();s.active='se';localStorage.setItem('idpest-workspace-v1',JSON.stringify(s));await render(h(Workspace));
  assert.equal(document.querySelectorAll('.sales-gauge path').length,16);assert.equal(document.querySelectorAll('.sales-chart-column').length,6);
  await set(document.querySelector('[aria-label="Business chart period"]'),'3');assert.equal(document.querySelectorAll('.sales-chart-column').length,3);await set(document.querySelector('[aria-label="Business chart period"]'),'6');
- const bars=document.querySelectorAll('.sales-chart-column');await click(bars[0]);assert.equal(bars[0].getAttribute('aria-pressed'),'true');assert.equal(document.querySelectorAll('.sales-chart-tooltip').length,1);
+ const bars=document.querySelectorAll('.sales-chart-column');assert.equal(document.querySelector('[role=tooltip]'),null);await act(async()=>bars[0].dispatchEvent(new MouseEvent('mouseover',{bubbles:true})));assert.ok(document.querySelector('[role=tooltip]'));await act(async()=>bars[0].dispatchEvent(new MouseEvent('mouseout',{bubbles:true,relatedTarget:document.body})));assert.equal(document.querySelector('[role=tooltip]'),null);await act(async()=>bars[0].focus());assert.ok(document.querySelector('[role=tooltip]'));await click(bars[0]);assert.equal(bars[0].getAttribute('aria-pressed'),'true');
  await click(document.querySelector('nav button[aria-label=Leads]'));const row=document.querySelector('table[aria-label="Sales leads"] tbody tr'),checkbox=row.querySelector('input[type=checkbox]');await click(checkbox);
  assert.equal(document.querySelector('[role=dialog]'),null);assert.match(document.querySelector('.sales-selection-bar').textContent,/Selected: 1/);
  await click([...document.querySelectorAll('.sales-selection-bar button')].find(button=>button.textContent==='Clear selection'));assert.equal(document.querySelector('.sales-selection-bar'),null);
@@ -184,8 +239,8 @@ test('only actual form changes prompt, undoing a value removes the prompt, and s
 test('Sales has a dashboard back action and both departments expose populated report registers',async()=>{
  const s=seed();s.active='se';localStorage.setItem('idpest-workspace-v1',JSON.stringify(s));await render(h(Workspace));
  await click(document.querySelector('nav button[aria-label="Follow-ups & Activities"]'));await click([...document.querySelectorAll('button')].find(button=>button.textContent==='Back to dashboard'));assert.ok(document.querySelector('.sales-overview'));
- await click(document.querySelector('nav button[aria-label="Sales Reports"]'));assert.ok(document.querySelector('.report-register tbody tr'));await set(document.querySelector('[aria-label="Sales report"]'),'quotations');assert.ok(document.querySelector('table[aria-label="Sales Quotation register report"] tbody tr'));
- await set(document.querySelector('aside select'),'CRM Executive');await click(document.querySelector('nav button[aria-label="CRM Reports"]'));assert.ok(document.querySelector('.report-register tbody tr'));await set(document.querySelector('[aria-label="CRM report"]'),'handover');assert.ok(document.querySelector('table[aria-label="CRM Sales handover report"] tbody tr'));
+ await click(document.querySelector('nav button[aria-label="Sales Reports"]'));assert.equal(document.querySelectorAll('.report-library-card').length,5);await click(document.querySelector('[aria-label="Open Quotation register"]'));assert.ok(document.querySelector('table[aria-label="Sales Quotation register report"] tbody tr'));
+ await set(document.querySelector('aside select'),'CRM Executive');await click(document.querySelector('nav button[aria-label="CRM Reports"]'));assert.equal(document.querySelectorAll('.report-library-card').length,6);await click(document.querySelector('[aria-label="Open Sales handover"]'));assert.ok(document.querySelector('table[aria-label="CRM Sales handover report"] tbody tr'));
 });
 
 test('Sales switches company quotation formats, retains each draft and saves the selected treatment document',async()=>{
@@ -256,7 +311,7 @@ test('Admin sees the same five CRM modules and clickable counts open their under
  const state=createWorkspace();state.active='admin';localStorage.setItem('idpest-workspace-v1',JSON.stringify(state));await render(h(Workspace));await click(document.querySelector('nav button[aria-label=CRM]'));assert.equal(document.querySelectorAll('.crm-module-tabs button').length,5);
  const withSales=[...document.querySelectorAll('.crm-kpis button')].find(b=>b.textContent.includes('With Sales')),count=Number(withSales.querySelector('strong').textContent);await click(withSales);assert.equal(document.querySelectorAll('table[aria-label="CRM leads"] tbody tr').length,count);
  await click([...document.querySelectorAll('.crm-module-tabs button')].find(b=>b.textContent==='Customers'));assert.equal(document.querySelectorAll('table[aria-label="CRM customers"] tbody tr').length,state.sales.customers.length);await set(document.querySelector('[aria-label="Filter by tag"]'),'Key Account');assert.equal(document.querySelectorAll('table[aria-label="CRM customers"] tbody tr').length,1);
- await click([...document.querySelectorAll('.crm-module-tabs button')].find(b=>b.textContent==='CRM Reports'));assert.equal(document.querySelector('[aria-label="CRM report"]').options.length,6);assert.ok([...document.querySelectorAll('button')].some(b=>b.textContent==='Export Excel'));assert.ok(!document.body.textContent.includes('Download CSV'));
+ await click([...document.querySelectorAll('.crm-module-tabs button')].find(b=>b.textContent==='CRM Reports'));assert.equal(document.querySelectorAll('.report-library-card').length,6);await click(document.querySelector('[aria-label="Open Employee performance"]'));assert.equal(document.querySelectorAll('.report-type-tabs button').length,6);assert.ok([...document.querySelectorAll('button')].some(b=>b.textContent==='Export Excel'));assert.ok(!document.body.textContent.includes('Download CSV'));
 });
 
 test('CRM lead export downloads an actual Excel workbook containing only the filtered leads',async()=>{

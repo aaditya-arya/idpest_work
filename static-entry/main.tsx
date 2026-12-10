@@ -15,6 +15,10 @@ import '../app/quotation-wizard.css';
 import '../app/crm-experience.css';
 import '../app/workspace-polish.css';
 import '../app/sales-dark.css';
+import '../app/quotation-studio.css';
+import '../app/report-library.css';
+import '../app/workspace-date.css';
+import '../app/crm-profile-polish.css';
 import Workspace from "../app/components/workspace";
 
 const root = document.getElementById("root");

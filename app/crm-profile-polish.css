@@ -1,0 +1,61 @@
+/* CRM uses the same blue, teal, warm yellow and forest palette as Admin. */
+:root .crm-kpis>button{position:relative;overflow:hidden;isolation:isolate;padding:20px 22px;min-height:155px;box-shadow:inset 0 1px 0 #ffffff55,0 5px 12px #17362b18;border:1px solid #ffffff45;color:#f5f8ff}
+:root .crm-kpis>button[data-tone=blue]{background:linear-gradient(135deg,#4169de,#2c50cf);border-color:#96abf0}
+:root .crm-kpis>button[data-tone=teal]{background:linear-gradient(135deg,#3e7786,#2b6171);border-color:#8eb0b9}
+:root .crm-kpis>button[data-tone=yellow]{background:linear-gradient(135deg,#f2efb7,#e8e38c);border-color:#f6f1c5;color:#504e21}
+:root .crm-kpis>button[data-tone=forest]{background:linear-gradient(135deg,#365a52,#203f39);border-color:#819c92;color:#eff6ef}
+:root .crm-kpis>button>span,:root .crm-kpis>button>strong,:root .crm-kpis>button>small{position:relative;z-index:1}
+:root .crm-kpis>button>small{color:inherit;opacity:.8}
+.crm-kpis .crm-kpi-watermark{position:absolute;z-index:0;right:-18px;bottom:-24px;width:120px;height:120px;opacity:.1;pointer-events:none;transform:rotate(-12deg)}
+:root[data-theme=dark] .crm-kpis>button[data-tone=blue]{background:linear-gradient(135deg,#3459c5,#2546aa)}
+:root[data-theme=dark] .crm-kpis>button[data-tone=teal]{background:linear-gradient(135deg,#356b7a,#245363)}
+:root[data-theme=dark] .crm-kpis>button[data-tone=yellow]{background:linear-gradient(135deg,#575f31,#414b29);color:#eef1c2;border-color:#8e9662}
+:root[data-theme=dark] .crm-kpis>button[data-tone=forest]{background:linear-gradient(135deg,#2b4e46,#1b3731)}
+/* Primary lead queues have clear targets, counts and a persistent selection. */
+.crm-queue-tabs{justify-content:space-between;gap:12px;padding:12px 18px;flex-wrap:wrap}
+.crm-lead-queues{display:flex;align-items:center;gap:5px;flex-wrap:wrap;padding:4px;background:var(--sales-soft);border:1px solid var(--sales-border);border-radius:12px}
+:root .crm-experience .crm-lead-queues>button{display:flex;align-items:center;gap:8px;min-height:41px;padding:9px 12px;border:1px solid transparent;border-radius:8px;box-shadow:none;background:transparent;color:var(--muted);font-size:14px;line-height:1.4;white-space:nowrap}
+:root .crm-experience .crm-lead-queues>button:hover{background:var(--select-highlight);color:var(--ink)}
+:root .crm-experience .crm-lead-queues>button[aria-pressed=true]{background:#294f40;border-color:#547762;color:#fff;box-shadow:0 2px 5px #17352a18}
+.crm-lead-queues>button>span{display:grid;place-items:center;min-width:22px;height:22px;padding:0 5px;box-sizing:border-box;border-radius:6px;background:#7e948321;font-size:12px;color:inherit}
+.crm-lead-queues>button[aria-pressed=true]>span{background:#ffffff25}
+:root[data-theme=dark] .crm-experience .crm-lead-queues>button[aria-pressed=true]{background:#b7cfa7;color:#1b3427;border-color:#d0e2c3}
+.crm-queue-tabs .crm-export-link{margin-left:auto}
+/* A profile title is rendered once in the drawer heading, including fullscreen. */
+:root .crm-profile-dialog .drawer-heading{display:flex;flex-wrap:nowrap;align-items:center;min-height:73px;padding:12px 22px;gap:16px}
+:root .crm-profile-dialog .drawer-heading-copy{text-align:left;padding:0;flex:1;min-width:0}
+:root .crm-profile-dialog .drawer-context{justify-content:flex-start;font-size:12px;margin:0 0 5px}
+:root .crm-profile-dialog .drawer-heading h2{font-size:25px;line-height:1.3;margin:0}
+:root .crm-profile-dialog .drawer-heading-actions .icon{width:37px;height:37px;min-height:37px;padding:8px;border-radius:10px}
+:root .crm-profile-dialog .crm-profile-identity{padding:16px 24px 9px;gap:12px}
+:root .crm-profile-dialog .crm-profile-avatar{width:40px;height:42px;font-size:15px;border-radius:11px}
+:root .crm-profile-dialog .crm-profile-identity small{font-size:12px;line-height:1.5}
+:root .crm-profile-dialog .crm-profile-identity p{font-size:16px;font-weight:550;color:var(--ink);margin-top:4px;line-height:1.4}
+:root .crm-profile-dialog .crm-profile-contact{padding:0 24px 15px;gap:8px 20px;font-size:13px}
+:root .crm-profile-dialog .crm-profile-contact>span{min-width:0;max-width:100%;line-height:1.5}
+:root .crm-profile-dialog .crm-profile-tabs{justify-content:flex-start;gap:5px;padding:7px 20px;min-height:0;overflow-x:auto}
+:root .crm-profile-dialog .crm-profile-tabs>button{display:flex;align-items:center;justify-content:center;gap:8px;flex:0 0 auto;padding:9px 13px;min-height:40px;font-size:15px;line-height:1.4;background:transparent;color:var(--muted);border:1px solid transparent;border-radius:8px;box-shadow:none}
+:root .crm-profile-dialog .crm-profile-tabs>button:hover{background:var(--select-highlight);color:var(--ink)}
+:root .crm-profile-dialog .crm-profile-tabs>button[aria-selected=true]{background:#e6eee7;color:#254d3b;border-color:#b5cbbd;font-weight:600}
+:root[data-theme=dark] .crm-profile-dialog .crm-profile-tabs>button[aria-selected=true]{background:#324f42;color:#edf6ee;border-color:#7d9e87}
+:root .crm-profile-dialog .crm-profile-tabs>button>.crm-tab-label{padding:0;background:transparent;border:0;font:inherit}
+:root .crm-profile-dialog .crm-profile-panel{padding:19px 24px 24px}
+:root .crm-profile-dialog .crm-profile-section-heading{margin-bottom:16px;gap:12px}
+:root .crm-profile-dialog .crm-profile-section-heading h4{font-size:18px;line-height:1.4}
+:root .crm-profile-dialog .crm-profile-section-heading button{padding:7px 10px;min-height:34px;font-size:13px}
+:root .crm-profile-dialog .crm-profile-facts{gap:16px 24px;margin-bottom:18px}
+:root .crm-profile-dialog .crm-profile-facts dt{font-size:13px;margin-bottom:4px;line-height:1.4}
+:root .crm-profile-dialog .crm-profile-facts dd{font-size:16px;line-height:1.5}
+:root .crm-profile-dialog .crm-profile-note{padding:14px 17px;margin-top:15px}
+:root .crm-profile-dialog .crm-profile-note h4{font-size:16px}
+:root .crm-profile-dialog .crm-profile-note p{font-size:15px;line-height:1.65;margin-top:6px}
+:root .crm-profile-dialog .crm-profile-footer{min-height:62px;padding:11px 20px;gap:9px;align-items:center}
+:root .crm-profile-dialog .crm-profile-footer button{font-size:14px;min-height:39px;padding:9px 12px;line-height:1.4;border-radius:10px}
+:root .crm-profile-dialog .crm-profile-footer .actionwrap{flex:0 1 auto}
+:root .crm-profile-dialog.is-maximized .crm-profile-facts{grid-template-columns:repeat(3,minmax(0,1fr));gap:18px 32px}
+:root .crm-profile-dialog.is-maximized .crm-profile-panel{padding:20px 30px 26px}
+:root .crm-profile-dialog.is-maximized .crm-profile-contact{padding-bottom:13px}
+:root .crm-profile-dialog.is-maximized .crm-contact-grid{grid-template-columns:repeat(3,minmax(0,1fr))}
+:root .crm-profile-dialog.is-maximized .crm-profile-note{max-width:1100px}
+@media(max-width:750px){:root .crm-profile-dialog.is-maximized .crm-profile-facts,:root .crm-profile-dialog.is-maximized .crm-contact-grid{grid-template-columns:repeat(2,minmax(0,1fr))}:root .crm-profile-dialog .crm-profile-footer{flex-wrap:wrap}:root .crm-profile-dialog .crm-profile-footer .actionwrap:last-child{margin-left:0}.crm-lead-queues{width:100%;box-sizing:border-box}.crm-lead-queues>button{flex:1}}
+@media(max-width:480px){:root .crm-profile-dialog .crm-profile-facts,:root .crm-profile-dialog.is-maximized .crm-profile-facts{grid-template-columns:minmax(0,1fr)}:root .crm-profile-dialog .crm-profile-identity{flex-wrap:wrap}:root .crm-profile-dialog .crm-profile-panel{padding:16px}:root .crm-profile-dialog .crm-profile-tabs{padding-inline:12px}:root .crm-profile-dialog .crm-profile-tabs>button{gap:5px;padding:8px 10px}.crm-lead-queues>button{flex:1 1 42%}}

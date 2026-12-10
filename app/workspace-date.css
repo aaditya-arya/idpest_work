@@ -1,0 +1,34 @@
+.workspace-date-field{position:relative;display:block;width:100%;min-width:0}
+:root .workspace-date-field>input{width:100%;min-width:0;box-sizing:border-box;padding-right:43px!important;margin:0}
+.workspace-date-field>input::-webkit-calendar-picker-indicator{display:none}
+:root .workspace-date-field>.workspace-date-trigger{position:absolute;right:6px;top:50%;transform:translateY(-50%);display:grid;place-items:center;width:32px;height:32px;min-height:32px;padding:0;border:0;border-radius:7px;background:transparent;box-shadow:none;color:var(--muted)}
+:root .workspace-date-field>.workspace-date-trigger:hover{background:var(--select-highlight);color:var(--select-accent)}
+.workspace-date-popup{position:fixed;z-index:1250;overflow:auto;box-sizing:border-box;padding:12px;border:1px solid var(--select-border);border-radius:14px;background:var(--select-surface);color:var(--ink);box-shadow:0 14px 40px #0b201c33,inset 0 1px 0 #ffffff24;font-size:14px}
+:root .workspace-date-popup button{display:flex;align-items:center;justify-content:center;gap:6px;min-width:0;min-height:34px;padding:6px;border:1px solid transparent;border-radius:8px;box-shadow:none;background:transparent;color:var(--ink);font:inherit;line-height:1.4;transform:none}
+:root .workspace-date-popup button:hover{background:var(--select-highlight)}
+:root .workspace-date-popup button:focus-visible{outline:2px solid var(--select-accent);outline-offset:-2px}
+:root .workspace-date-popup button:disabled{opacity:.3;cursor:default;background:transparent}
+.workspace-date-popup>header,.workspace-date-popup>footer,.date-year-controls{display:flex;align-items:center;gap:5px}
+:root .workspace-date-popup .date-month-title{justify-content:flex-start;font-weight:600;margin-right:auto;padding-inline:8px}
+.date-weekdays,.date-day-grid{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:3px}
+.date-weekdays{margin:13px 0 5px;color:var(--muted);font-size:12px;text-align:center}
+.date-weekdays>span{padding:6px 0}
+:root .date-day-grid>button{min-height:34px;padding:4px}
+:root .date-day-grid>button[data-outside]{color:var(--muted);opacity:.5}
+:root .date-day-grid>button[aria-current=date]{border-color:var(--select-accent)}
+:root .workspace-date-popup button[aria-pressed=true]{background:var(--select-accent);color:var(--sales-surface);font-weight:600;opacity:1}
+.workspace-date-popup>footer{justify-content:space-between;border-top:1px solid var(--select-border);margin-top:10px;padding-top:9px}
+:root .workspace-date-popup>footer>button{padding-inline:10px;color:var(--select-accent)}
+.date-year-controls{justify-content:space-between;margin:12px 3px}.date-year-controls strong{font-size:15px;font-weight:550}
+.date-month-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:7px;padding:0 3px 12px}
+:root .date-month-grid>button{min-height:42px}
+/* Controls and their portal share an opaque surface; text never bleeds through. */
+:root .workspace-select-popup{background:#f8faf7;border-color:#aebfb4;box-shadow:0 12px 32px #142f2426}
+:root[data-theme=dark] .workspace-select-popup,:root[data-theme=dark] .workspace-date-popup{background:#203234;border-color:#607672;color:#e5eeea}
+:root .workspace-select-popup .workspace-select-option{min-height:39px;padding:9px 11px;font-size:15px}
+:root .workspace-select-popup .workspace-select-option>svg{width:16px;height:16px;flex:0 0 16px}
+:root .workspace-select-popup .workspace-select-option[data-highlighted]{background:var(--select-highlight)}
+:root .workspace-select-arrow{display:block;width:16px;height:16px;flex:0 0 16px;opacity:1}
+:root .record-drawer.labels-inline label:has(>.workspace-date-field){display:grid;grid-template-columns:minmax(110px,160px) minmax(0,1fr);align-items:start;gap:5px 14px}
+:root .record-drawer.dialog.quotation-workspace-dialog .quotation-wizard label:has(>.workspace-date-field){display:flex;flex-direction:column;gap:7px;align-items:stretch;margin:0 0 18px}
+:root .record-drawer.dialog.quotation-workspace-dialog .quotation-wizard label:has(>.workspace-date-field)>.field-label{padding:0;font-size:14px;line-height:1.5}
